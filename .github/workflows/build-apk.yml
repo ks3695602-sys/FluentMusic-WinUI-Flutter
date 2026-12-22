@@ -251,7 +251,7 @@ jobs:
             - Automatic daily check and manual check live in **Settings → Updates**
             - Announcements stay separate, so a stale `check.json` can never block updates
 
-            See the full changelog at https://github.com/ks3695602-sys/FluentMusic-Flutter/releases
+            See the full changelog at https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases
           files: release_artifacts/*
           draft: false
           prerelease: false

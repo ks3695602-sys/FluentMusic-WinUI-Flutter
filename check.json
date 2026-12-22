@@ -2,5 +2,5 @@
   "version": "1.3.8",
   "buildNumber": "11",
   "log": "FluentMusic v1.3.8 Optics, High-Refresh Lyrics & Light Mode Fixes:\n- 60Hz/90Hz/120Hz Vsync Ticker interpolation engine for lyrics, bypassing the 250ms threshold to eliminate jitter and vocal lag\n- Progressive word-level karaoke interpolation for lines without word sync, ensuring smooth syllable gliding\n- Fixed search icon staying white in Light Mode across bottom navigation\n- Complete Light Mode contrast overhaul in Library and Settings subpages (PlaylistBar, quick links, and all 9 settings subpages)\n- Liquid Glass refraction sharpening: reduced default blur to 8px and expanded blur slider down to 2px so optical lens distortion is crisp and distinct\n- Added live Hardware Shader Pipeline diagnostic in Settings > Liquid Glass",
-  "downloadUrl": "https://github.com/ks3695602-sys/FluentMusic-Flutter/releases/download/v1.3.8/FluentMusic-universal-release.apk"
+  "downloadUrl": "https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/download/v1.3.8/FluentMusic-universal-release.apk"
 }

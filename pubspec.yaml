@@ -1,7 +1,7 @@
 name: musify
 description: Fast, fluid YouTube Music streaming built with Flutter and real Liquid Glass widgets!
-homepage: https://github.com/ks3695602-sys/FluentMusic-Flutter
-repository: https://github.com/ks3695602-sys/FluentMusic-Flutter
+homepage: https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter
+repository: https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter
 
 publish_to: 'none'
 version: 1.5.7+21

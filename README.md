@@ -1,59 +1,294 @@
 <div align="center">
 
-<img src="assets/images/appicon_rounded.png" alt="FluentMusic app icon" width="112" />
+<p>
+  <img src="assets/images/appicon_rounded.png" width="96" alt="FluentMusic for Android icon" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/windows/icon.png" width="96" alt="FluentMusic for Windows icon" />
+</p>
 
 # FluentMusic
 
-### Your music, on repeat.
+### WinUI + Flutter · Your music, on repeat.
 
-**A fast, glassmorphic YouTube Music client for Android.**  
-Built with Flutter, real liquid-glass shaders, and an Apple Music-inspired player.
+**A fast, liquid-glass YouTube Music player — native on Windows 11 with WinUI 3, and on Android with Flutter.**
 
-[![Latest release](https://img.shields.io/github/v/release/ks3695602-sys/FluentMusic-Flutter?style=for-the-badge&labelColor=0d1117&color=FA2D48)](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases)
-[![Downloads](https://img.shields.io/github/downloads/ks3695602-sys/FluentMusic-Flutter/total?style=for-the-badge&labelColor=0d1117&color=FA2D48)](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases)
-[![License](https://img.shields.io/github/license/ks3695602-sys/FluentMusic-Flutter?style=for-the-badge&labelColor=0d1117&color=FA2D48)](LICENSE)
-[![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?style=for-the-badge&labelColor=0d1117&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&labelColor=0d1117&logo=android&logoColor=white)](https://www.android.com)
+[![Windows 0.5.0](https://img.shields.io/badge/Windows-0.5.0-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/tag/win-v0.5.0)
+[![Android 1.5.7](https://img.shields.io/badge/Android-1.5.7-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![License](https://img.shields.io/github/license/ks3695602-sys/FluentMusic-WinUI-Flutter?style=for-the-badge&labelColor=0d1117&color=FA2D48)](LICENSE)
 
-[**Download**](#download) · [**Features**](#features) · [**Build**](#build-from-source) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer) · [**License**](#license)
-
-<br/>
-
-<img src="docs/images/fluentmusic-hero.webp" alt="FluentMusic home, player and synced lyrics screens" width="480" />
+[**Windows**](#-fluentmusic-for-windows) · [**Android**](#-fluentmusic-for-android) · [**Download**](#download) · [**Build**](#build-from-source) · [**Credits**](#credits) · [**License**](#license)
 
 </div>
 
 > [!IMPORTANT]
-> FluentMusic is an independent, community-built, open-source client. It is **not affiliated with, endorsed by, or connected to YouTube, Google, Spotify, JioSaavn, or any other music service.**
+> FluentMusic is an independent, community-built, open-source client. It is **not affiliated with, endorsed by, or connected to YouTube, Google, Last.fm, Discord, or any other music service.**
 
 ---
 
-## Why FluentMusic?
-
-Most music players make you choose between a clean interface and a capable one. FluentMusic refuses to pick.
-
-It brings the speed of a native-feeling Flutter player, the visual polish of real shader-based liquid glass, and the kind of lyric experience you normally only get from a first-party app. Search something, tap play, and the artwork, controls and words all move together — with no account required and no unnecessary friction.
-
-- **Fast by default.** A tokenless Zen Music fast path resolves common tracks before the full streaming fallback ladder is needed.
-- **Beautiful without being fragile.** Light mode stays readable, dark mode can go true OLED black, and the glass engine can be tuned or turned down.
-- **Lyrics that actually keep up.** Word-synced Apple Music-style lyrics, tap-to-seek, timing offset and fourteen configurable providers.
-- **Your library, your rules.** Stay fully local, optionally connect YouTube Music, export a backup, or bring your own Supabase keys.
-- **Open source, GPL-3.0.** No hidden binary blob for the player. The source is here.
-
----
-
-<div align="center">
-
-## Features
+## Two apps, one music player
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
+<tr>
+<td width="50%" valign="top" align="center">
+  <img src="docs/images/windows/icon.png" width="84" alt="FluentMusic for Windows" />
+  <h3>FluentMusic for Windows</h3>
+  <p><b>Native WinUI 3 · .NET 10 · Windows 11</b></p>
+  <p>Mica and Acrylic surfaces, a floating liquid-glass player bar, word-by-word lyrics, a full queue, downloads, Last.fm scrobbling, Discord presence and a mini player — built into the Windows shell.</p>
+  <p><a href="#-fluentmusic-for-windows"><b>Explore Windows →</b></a></p>
+</td>
+<td width="50%" valign="top" align="center">
+  <img src="assets/images/appicon_rounded.png" width="84" alt="FluentMusic for Android" />
+  <h3>FluentMusic for Android</h3>
+  <p><b>Flutter 3.47 · Real shader liquid glass · Android 7.0+</b></p>
+  <p>Shader-based liquid glass, Mornye and Material styles, glowing word-synced lyrics, offline downloads, an equalizer, Android Auto and optional YouTube Music sync.</p>
+  <p><a href="#-fluentmusic-for-android"><b>Explore Android →</b></a></p>
+</td>
+</tr>
+</table>
 
-#### Playback & streaming
+<p align="center">
+  <img src="docs/images/windows/home.png" width="64%" alt="FluentMusic for Windows home screen" />
+  &nbsp;
+  <img src="assets/images/android-player.jpg" width="17.5%" alt="FluentMusic for Android player" />
+</p>
+<p align="center"><sub><b>Windows 11 (WinUI 3)</b> and <b>Android (Flutter)</b> — the same library, lyrics and liquid glass in two native homes.</sub></p>
+
+---
+
+## Download
+
+### Windows 11 (x64)
+
+<table>
+<tr>
+<td width="34%" valign="top">
+  <img src="docs/images/windows/icon.png" width="56" alt="FluentMusic for Windows" />
+  <h4>FluentMusic for Windows 0.5.0</h4>
+  <p><b>setup.exe</b> — recommended. One file to download; double-click to install per-user with a Start menu entry. No administrator rights.</p>
+  <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/download/win-v0.5.0/FluentMusic-0.5.0.0-win-x64-setup.exe"><b>Download setup.exe</b></a></p>
+</td>
+<td width="33%" valign="top">
+  <h4>Other installers</h4>
+  <ul>
+    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/download/win-v0.5.0/FluentMusic-0.5.0.0-win-x64.msi"><b>MSI installer</b></a> — per-user Windows Installer package.</li>
+    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/download/win-v0.5.0/FluentMusic-0.5.0.0-win-x64-portable.zip"><b>Portable ZIP</b></a> — unzip anywhere and run <code>FluentMusic.exe</code>; nothing is installed or registered.</li>
+    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/tag/win-v0.5.0">Release notes — win-v0.5.0</a></li>
+  </ul>
+</td>
+<td width="33%" valign="top">
+  <h4>Good to know</h4>
+  <ul>
+    <li>Windows 11 22H2 or newer, x64. The app is self-contained — no separate .NET install needed.</li>
+    <li>The builds are unsigned, so SmartScreen may warn. Choose <b>More info → Run anyway</b>.</li>
+    <li>Installing over an older copy keeps your library and settings.</li>
+  </ul>
+</td>
+</tr>
+</table>
+
+### Android 7.0+ and Flutter desktop
+
+<table>
+<tr>
+<td width="34%" valign="top">
+  <img src="assets/images/appicon_rounded.png" width="56" alt="FluentMusic for Android" />
+  <h4>FluentMusic for Android 1.5.7</h4>
+  <p><b>Universal APK</b> — one build for ARM and ARM64 phones. No account required.</p>
+  <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-universal-release.apk"><b>Download APK</b></a></p>
+</td>
+<td width="33%" valign="top">
+  <h4>Other builds</h4>
+  <ul>
+    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-windows-x64.zip"><b>Flutter Windows build</b></a> — the Flutter codebase's own desktop build (x64), separate from the native WinUI app above.</li>
+    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases">All releases</a> — notes, older versions and every asset.</li>
+  </ul>
+</td>
+<td width="33%" valign="top">
+  <h4>Install the APK</h4>
+  <ol>
+    <li>Download <code>FluentMusic-universal-release.apk</code>.</li>
+    <li>Open it on your phone.</li>
+    <li>If prompted, allow your browser or file manager to <b>install unknown apps</b>.</li>
+    <li>Install and open FluentMusic.</li>
+  </ol>
+</td>
+</tr>
+</table>
+
+---
+
+## FluentMusic for Windows
+
+**Native WinUI 3 on Windows 11 — Mica, Acrylic and real optical liquid glass on the floating player.**
+
+FluentMusic for Windows is the Windows member of the FluentMusic family, built with Windows' own design system: WinUI 3, .NET 10, Mica/Acrylic and the Windows shell's own surfaces. Its source lives on the [`winui` branch](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/tree/winui); the `main` branch holds the Flutter app.
+
+<table>
+<tr>
+<td width="50%">
+  <img src="docs/images/windows/home.png" alt="FluentMusic for Windows home" />
+  <br/><sub><b>Home</b> — Play Again, quick picks, recently played and your top artists.</sub>
+</td>
+<td width="50%">
+  <img src="docs/images/windows/lyrics.png" alt="FluentMusic for Windows Now Playing and lyrics" />
+  <br/><sub><b>Now Playing &amp; lyrics</b> — ambient artwork, word-by-word lyrics and glass controls.</sub>
+</td>
+</tr>
+<tr>
+<td>
+  <img src="docs/images/windows/queue.png" alt="FluentMusic for Windows queue" />
+  <br/><sub><b>Queue</b> — shuffle, repeat, Play next, drag to reorder and Autoplay radio.</sub>
+</td>
+<td>
+  <img src="docs/images/windows/settings.png" alt="FluentMusic for Windows settings" />
+  <br/><sub><b>Settings</b> — transparent over Mica, with Appearance, Playback, Lyrics, Videos, Account and About.</sub>
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%">
+  <img src="docs/images/windows/desktop-mini-player.jpg" alt="FluentMusic for Windows compact Now Playing over Mica with the mini player" />
+  <br/><sub><b>Compact Now Playing &amp; mini player</b> — translucent over Mica, with the always-on-top mini player beside it.</sub>
+</td>
+<td width="50%">
+  <img src="docs/images/windows/video-lyrics.jpg" alt="FluentMusic for Windows video with synced lyrics" />
+  <br/><sub><b>Videos with lyrics</b> — the video watch stage with synced words along the side.</sub>
+</td>
+</tr>
+<tr>
+<td colspan="2" align="center">
+  <img src="docs/images/windows/now-playing-video.jpg" width="62%" alt="FluentMusic for Windows video Now Playing with synced lyrics" />
+  <br/><sub><b>Video Now Playing</b> — a framed video stage, the transport and synced lyrics in one compact window.</sub>
+</td>
+</tr>
+</table>
+
+### What's in it
+
+**Listening**
+
+- **Home**: Play Again (the songs you just played, then radios woven from your top artists) beside
+  Top Picks for You, recently played, your top artists, charts and YouTube Music's own shelves.
+- **Search** for songs, albums, artists and playlists, with recent searches, or paste a YouTube or
+  YouTube Music link to open it.
+- **Album, artist, playlist and mood pages**, each with its own hero and track list.
+- **Now Playing**: a full immersive player with the cover blurred into an ambient background, large
+  artwork and transport on the left, and lyrics open by default as a cinematic pane on the right
+  (or the queue panel). Glass volume, lyrics and queue pills sit under the transport.
+- **Floating glass player bar** at the bottom of the window, keeping playback controls, scrubber and
+  volume within reach on every page.
+- **Lyrics, word by word**, from YouLyPlus, BetterLyrics and LRCLIB at once: the line being sung
+  fills as it is sung, backing vocals sit under their line, a duet's second voice takes the right.
+  Right-click a line to share it as an image.
+- **Crossfade** of 1 to 12 seconds (repeat one included), gapless changes with it off, and
+  **volume normalization** to YouTube's loudness target.
+- **The queue**: shuffle, repeat, Play next, drag to reorder, and Autoplay that carries on with the
+  radio of the last song.
+- **Sleep timer**, and skip back and ahead by 5, 10, 15 or 30 seconds.
+- **Videos** (on by default): browse and watch YouTube videos with theater and full-screen modes,
+  quality, speed, chapters, SponsorBlock and picture-in-picture. A floating video bar keeps the live
+  picture, play/pause and scrubber beside the sidebar while you browse, and the bottom bar returns to
+  the music controls when you switch back to a song.
+
+**Your library**
+
+- Liked songs, saved albums, playlists and artists, and playlists of your own.
+- **Downloads**: a song from its right-click menu, or a whole album or playlist, to play without a
+  connection. Songs you play all the way through are kept too, under Ready Offline.
+- **History** of every play by the day, and **listening stats**, both reachable from Settings.
+- **Suggest less**: keep a song or an artist out of Home, mixes, radio and autoplay.
+- **Back up and restore** the whole library as one file, and **import a FluentMusic for Android
+  backup**.
+
+**Connected**
+
+- **YouTube Music**: sign in with Google to bring your liked songs, saved albums, playlists and
+  artists to this PC, and keep them in step both ways. Plays heard for 15 seconds can go to the
+  account's YouTube history. Signing out keeps the library here.
+- **Last.fm** scrobbling, with your own API account and Last.fm's own approval page. FluentMusic
+  never sees your password, and plays made offline are sent later.
+- **Discord**: show what you're playing on your profile, with the cover and a link to the song.
+
+**Windows**
+
+- Mica, Mica Alt or Desktop Acrylic window material across the whole app, with a clean sidebar and
+  Windows-native caption controls.
+- A grouped **Settings** page with a categories rail: Appearance, Playback, Lyrics, Videos,
+  Library & privacy, Downloads & storage, Account and About.
+- Media keys and the Windows media card, the taskbar's progress and buttons, and a Jump List.
+- Close to the tray and keep playing; a song notification while FluentMusic is out of sight.
+- A mini player that stays on top, a choice of audio output, open at login, `fluentmusic://` links and
+  the Windows share sheet.
+- Ctrl + and Ctrl - scale the window's content, and Ctrl 0 puts it back to 100%; the choice is
+  remembered.
+- Works from the keyboard and with a screen reader; follows the system theme, accent and Energy
+  Saver.
+- **In-app updates**: every 2 minutes FluentMusic quietly asks GitHub for a newer Windows release.
+  Settings → About has **Check now**, the automatic-check toggle, and a download → install → restart
+  flow that updates portable copies in place and hands installed copies to the installer.
+- Fresh-install defaults: **Mica + Acrylic**, **Liquid Glass** icons, tuned Glass Lab values, lyrics
+  at 28, and Videos on.
+
+### Windows data and privacy
+
+Settings, library, downloads and the listening cache live in your per-user local app data,
+`%LOCALAPPDATA%\FluentMusic` (the folder name is kept for compatibility with existing libraries).
+Lossless (FLAC) downloads get their own folder, `%LOCALAPPDATA%\FluentMusic\flac`, named after the song.
+Set `FLUENTMUSIC_DATA` to keep them somewhere else, for example beside a portable copy:
+
+```powershell
+$env:FLUENTMUSIC_DATA = 'D:\FluentMusicData'
+```
+
+Last.fm and YouTube Music sign-ins are kept in the Windows Credential Manager on that PC, never in
+the data folder or a backup. The account's name and what the library last saw on YouTube Music live
+in `account.json` and `account-mirror.json` in the data folder.
+
+See [`CHANGELOG.md`](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/blob/winui/CHANGELOG.md)
+on the `winui` branch for the Windows list of changes.
+
+---
+
+## FluentMusic for Android
+
+**A fast, glassmorphic YouTube Music client for Android — real shader liquid glass, built with Flutter.**
+
+<p align="center">
+  <img src="docs/images/fluentmusic-hero.webp" width="480" alt="FluentMusic for Android home, player and synced lyrics" />
+</p>
+
+<table>
+<tr>
+<td width="33%" align="center">
+  <img src="assets/images/ios-player.jpg" alt="FluentMusic for Android full player" />
+  <br/><sub><b>Player</b> — album-art hero, transport and glass controls.</sub>
+</td>
+<td width="33%" align="center">
+  <img src="assets/images/fullscreen_app.png" alt="FluentMusic for Android home" />
+  <br/><sub><b>Home</b> — quick picks, mood shelves and a floating mini player.</sub>
+</td>
+<td width="33%" align="center">
+  <img src="assets/images/edge_to_edge.png" alt="FluentMusic for Android light theme" />
+  <br/><sub><b>Light theme</b> — readable glass and edge-to-edge navigation.</sub>
+</td>
+</tr>
+</table>
+
+### What's in it
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Playback & streaming**
+
 - **YouTube Music search and streaming** with no account required.
-- **Zen Music fast path** — three tokenless native identities answer first for the common case.
-- **Full fallback ladder preserved** — BotGuard tokens, TV/WEB_REMIX clients, loopback proxy and Cobalt last resort.
+- **Zen Music fast path** — tokenless native identities answer first for the common case.
+- **Full fallback ladder** — BotGuard tokens, TV/WEB_REMIX clients, loopback proxy and Cobalt last resort.
 - **Optional JioSaavn cross-source fallback** when every YouTube identity refuses a track.
 - **Low, Medium and High quality** — 96, 160 and 320 kbps.
 - **Gapless playback** and **0–12 second crossfade**.
@@ -65,10 +300,11 @@ It brings the speed of a native-feeling Flutter player, the visual polish of rea
 - **Offline downloads** and a smart audio cache for instant replay.
 - **Stream diagnostics** showing which client answered and where bytes came from.
 
-    </td>
-    <td width="50%" valign="top">
+</td>
+<td width="50%" valign="top">
 
-#### Player & lyrics
+**Player & lyrics**
+
 - **Real liquid-glass UI** — shader refraction, specular highlights and chromatic dispersion.
 - **Mornye and Material app styles**, switchable at runtime.
 - **Three player backgrounds** — Cinematic, Album Art and Blurred Album Art.
@@ -81,12 +317,13 @@ It brings the speed of a native-feeling Flutter player, the visual polish of rea
 - **Readable in light mode** — menus, controls and lyrics follow the active theme.
 - **Album-art hero transition** from the mini-player into the full player.
 
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-#### Library & discovery
+**Library & discovery**
+
 - **Home shelves** for Quick Picks, Recommended, Listen Again, Speed Dial and Forgotten Favourites.
 - **Time Machine** with monthly and yearly listening recaps.
 - **Search** with queue playback or related-song playback.
@@ -98,10 +335,11 @@ It brings the speed of a native-feeling Flutter player, the visual polish of rea
 - **Listening stats** for top songs, artists and history.
 - **Shareable recap cards** for your listening year.
 
-    </td>
-    <td width="50%" valign="top">
+</td>
+<td width="50%" valign="top">
 
-#### Account, sync & privacy
+**Account, sync & privacy**
+
 - **No account required** — the local profile is a first-class experience.
 - **Optional YouTube Music sign-in** through Google's own page in an isolated WebView.
 - **Library sync** for playlists, liked songs and listening history.
@@ -113,97 +351,9 @@ It brings the speed of a native-feeling Flutter player, the visual polish of rea
 - **Search history toggle**, pause-on-disconnect and auto-resume controls.
 - **Provider attribution** preserved in the lyrics UI and third-party notices.
 
-    </td>
-  </tr>
+</td>
+</tr>
 </table>
-
-</div>
-
----
-
-## A quick tour
-
-<table>
-  <tr>
-    <td width="33%" valign="top">
-
-#### Listen
-A Home feed that feels alive without getting in the way: a cover-driven hero, recently played music, personal shelves and a mini-player that follows you through the app.
-
-    </td>
-    <td width="33%" valign="top">
-
-#### Look
-Liquid glass is not a static blur here. It refracts, catches light and reacts to touch. Tune it in Glass Lab, or switch to the cleaner Material style when you want less shimmer.
-
-    </td>
-    <td width="33%" valign="top">
-
-#### Sing
-Lyrics are the centrepiece, not a footnote. Active lines glow, supported tracks highlight word by word, and a tap on any line jumps straight to that moment.
-
-    </td>
-  </tr>
-</table>
-
----
-
-## Under the hood
-
-| Layer | What FluentMusic uses |
-| --- | --- |
-| **App** | Flutter 3.47.9 · Dart 3.13 · Riverpod 3 |
-| **Glass engine** | Vendored and patched `liquid_glass_widgets` 1.17.5 with `liquid_glass_easy` |
-| **Audio** | `just_audio` · `audio_service` · `media_kit` on desktop |
-| **Lyrics** | `flutter_lyric` · TTML and LRC parsers · provider registry with secure key storage |
-| **Storage** | Hive · `flutter_secure_storage` · path provider |
-| **Network** | InnerTube clients · `youtube_explode_dart` · loopback range proxy · `flutter_inappwebview` for BotGuard |
-| **Android** | minSdk 24 · targetSdk 36 · Java 17 · compileSdk 36 |
-| **CI** | GitHub Actions builds the universal APK and a Windows demo, then publishes tagged releases |
-
----
-
-<div align="center">
-
-## Download
-
-<a href="https://github.com/ks3695602-sys/FluentMusic-Flutter/releases/latest">
-  <img src="https://img.shields.io/badge/Download%20for%20Android-FluentMusic%20APK-FA2D48?style=for-the-badge&labelColor=0d1117&logo=android&logoColor=white" alt="Download FluentMusic for Android" height="48" />
-</a>
-
-</div>
-
-| Build | What it is | Link |
-| --- | --- | --- |
-| **Universal APK** | Recommended build for ARM and ARM64 Android phones | [Download APK](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases/latest/download/FluentMusic-universal-release.apk) |
-| **Windows demo** | Apple Music-inspired desktop UI demo (x64) | [Download ZIP](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases/latest/download/FluentMusic-AppleMusicDemo-windows-x64.zip) |
-| **All releases** | Notes, older versions and every asset | [GitHub Releases](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases) |
-
-**Requirements:** Android 7.0 or newer (API 24+). The Windows package is a desktop demo, not a full replacement for the Android app.
-
-### Install the APK
-
-1. Download `FluentMusic-universal-release.apk` from the latest release.
-2. Open the file on your phone.
-3. If prompted, allow your browser or file manager to **install unknown apps**.
-4. Install and open FluentMusic.
-
-FluentMusic checks GitHub Releases for updates and can show the latest available version from inside the app.
-
----
-
-## Configuration
-
-| Settings section | What you can change |
-| --- | --- |
-| **Account** | Optional YouTube Music sign-in, sync, local profile, JSON import/export and full backup/restore |
-| **Appearance** | Mornye or Material style, system/light/dark theme, OLED pure black, player style and Glass Lab |
-| **Playback** | Streaming quality, crossfade, gapless playback, equalizer, stream fallbacks, BotGuard tokens and player background |
-| **Lyrics & Sync** | Glowing lyrics, word tracking, provider order, provider toggles |
-| **FluentMusic Canvas** | Smart cache, clear cache and offline-only mode |
-| **Content & Region** | Language and SponsorBlock integration |
-| **Behaviour & Privacy** | Auto-resume, pause on headphone disconnect and search-history storage |
-| **Android Auto** | Expose the media browser service to a car head unit |
 
 ### Lyrics providers
 
@@ -211,7 +361,7 @@ FluentMusic ships a configurable provider chain. Enable only what you trust, the
 
 **BetterLyrics · BetterLyrics Portato · YouLy+ · Binimum · LRCLIB · KuGou · Megalobiz · SimpMusic · Unison · YouTube Subtitle · YouTube Music**
 
-Attribution for Unison and the other providers appears under the lyrics and in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Attribution for Unison and the other providers appears under the lyrics and in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Lyrics remain the property of their authors and rights holders; FluentMusic only displays them for personal playback.
 
 ### Optional cloud sync
 
@@ -225,143 +375,149 @@ flutter run \
 
 Without those values, every local feature still works and the app stays on the local profile. Sync merges by union and does not propagate deletions across devices.
 
+### Android requirements
+
+Android **7.0 (API 24)** or newer. The released universal APK covers ARM and ARM64 phones. For playback bugs, include your app version, Android version, device model and any relevant details from **Settings → Playback → Stream Diagnostics**. Please do not paste cookies, API keys or other private account data into an issue.
+
 ---
 
-<div align="center">
+## Under the hood
+
+<table>
+<tr>
+<th width="20%"></th>
+<th width="40%">FluentMusic for Windows</th>
+<th width="40%">FluentMusic for Android</th>
+</tr>
+<tr>
+<td><b>App</b></td>
+<td>C# · .NET 10 · WinUI 3 · Windows App SDK</td>
+<td>Flutter 3.47.9 · Dart 3.13 · Riverpod 3</td>
+</tr>
+<tr>
+<td><b>UI</b></td>
+<td>WinUI 3 Fluent surfaces, Mica / Mica Alt / Desktop Acrylic, <a href="https://github.com/Millennium-Science-Technology-R-D-Inst/WinUI.Composition.Hlsl">WinUI.Composition.Hlsl</a> optical liquid glass</td>
+<td>Shader-based <code>liquid_glass_widgets</code> 1.17.5 + <code>liquid_glass_easy</code>, Mornye and Material styles</td>
+</tr>
+<tr>
+<td><b>Engine</b></td>
+<td><code>FluentMusic.Core</code>: InnerTube client, parsers, audio transport, library, lyrics, downloads, Last.fm, Discord and YouTube Music account</td>
+<td><code>just_audio</code> · <code>audio_service</code> · <code>media_kit</code> · InnerTube clients, loopback range proxy and BotGuard WebView</td>
+</tr>
+<tr>
+<td><b>Source</b></td>
+<td><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/tree/winui"><code>winui</code> branch</a></td>
+<td><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter"><code>main</code> branch</a></td>
+</tr>
+</table>
+
+---
 
 ## Build from source
 
-</div>
+### FluentMusic for Windows
 
-### Requirements
+You need Windows 11 (22H2 or newer) and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The Windows source is on the `winui` branch:
 
-- Flutter **3.47.9** stable (or the version pinned in `pubspec.yaml`)
-- Dart **3.13+**
-- JDK **17**
-- Android SDK **36** with build tools installed
-- For desktop: the matching Flutter desktop toolchain
+```powershell
+git clone -b winui https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git FluentMusic-Windows
+cd FluentMusic-Windows
+dotnet build src\FluentMusic\FluentMusic.csproj -p:Platform=x64
+dotnet test tests\FluentMusic.Core.Tests
+```
 
-### Build the Android APK
+The app is unpackaged and self-contained and runs straight from
+`src\FluentMusic\bin\x64\Debug\net10.0-windows10.0.26100.0\FluentMusic.exe`.
+
+The release artifacts — the portable zip, the MSI, and the `setup.exe` bundle — come from one script. The MSI is built with the [WiX Toolset](https://wixtoolset.org)
+(`dotnet tool install --tool-path <path> wix --version 5.0.2`), from `installer/FluentMusic.wxs`; the single-file setup is the Burn bundle in `installer/Bundle.wxs`.
+
+```powershell
+.\scripts\build-release.ps1
+.\scripts\build-release.ps1 -CertificateThumbprint <thumbprint>
+```
+
+### FluentMusic for Android
+
+Requirements: Flutter **3.47.9** stable (or the version pinned in `pubspec.yaml`), Dart **3.13+**, JDK **17**, and Android SDK **36** with build tools.
 
 ```bash
-git clone https://github.com/ks3695602-sys/FluentMusic-Flutter.git
-cd FluentMusic-Flutter
-
+git clone https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git
+cd FluentMusic-WinUI-Flutter
 flutter pub get
 flutter test
 flutter build apk --release --android-skip-build-dependency-validation
 ```
 
-The APK is written to:
-
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
-
-### Release builds
-
-The workflow at [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) runs analysis and tests, builds the universal APK, builds the Windows demo, and publishes a GitHub Release when a `v*` tag is pushed:
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The workflow at [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) runs analysis and tests, builds the universal APK and the Flutter Windows desktop build, and publishes a GitHub Release when a `v*` tag is pushed:
 
 ```bash
-git tag -a v1.5.4 -m "FluentMusic v1.5.4"
-git push origin v1.5.4
+git tag -a v1.5.8 -m "FluentMusic v1.5.8"
+git push origin v1.5.8
 ```
 
 A smaller ARM64-only workflow is also available from the Actions tab.
 
 ---
 
-## Project layout
+## Repository layout
 
-```text
-lib/
-├── mornye_player/        # Player stage, lyrics presentation and background modes
-├── screens/              # Home, search, library, settings and player screens
-├── services/             # Audio, streaming, lyrics, accounts and sync
-│   ├── lyrics/           # Provider registry, parsers and secure settings
-│   └── streaming/        # Zen resolver and bounded-range proxy
-├── widgets/              # Shared glass UI components
-└── constants/            # InnerTube client catalog and app constants
+<a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter"><b><code>main</code> — Flutter app</b></a>
 
-packages/                 # Vendored and patched Flutter packages
-assets/                   # Icons, fonts, lottie files and BotGuard page
-docs/                     # Architecture notes and README artwork
-test/                     # Unit and widget tests
-```
+| Path | What it is |
+|---|---|
+| `lib/` | Flutter app: Mornye player, screens, Glass Lab, lyrics, streaming, downloads, accounts and sync. |
+| `packages/` | Vendored and patched Flutter packages. |
+| `assets/` | Icons, fonts, lottie files and BotGuard page. |
+| `android/`, `windows/`, `linux/` | Platform runners. |
+| `docs/images/` | README artwork, including the Windows app screenshots. |
+| `test/` | Unit and widget tests. |
+| `.github/workflows/` | CI: analysis, universal APK, Flutter Windows build and releases. |
+
+<a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/tree/winui"><b><code>winui</code> — native Windows app</b></a>
+
+| Path | What it is |
+|---|---|
+| `src/FluentMusic` | The WinUI 3 app: shell, pages, playback, lyrics, downloads, system integration. |
+| `src/FluentMusic.Core` | The engine: InnerTube client, parsers, audio transport and store, library, lyrics, downloads, Last.fm, Discord and the YouTube Music account. |
+| `installer/` | WiX project for the MSI and the Burn `setup.exe` bundle. |
+| `scripts/build-release.ps1` | One-command release build for the portable ZIP, MSI and setup.exe. |
+| `tests/FluentMusic.Core.Tests` | Offline tests, driven by recorded responses in `Fixtures`. |
+| `design/` | Icon sources and FluentMusic design assets. |
+| `Screenshots/` | Windows app screenshots. |
+
+The Windows engine talks to YouTube's InnerTube endpoints directly. Responses are recorded into fixtures and the parsers are written against those, so the test suite runs offline and needs no account.
 
 ---
 
-<div align="center">
-
 ## Credits
-
-</div>
 
 FluentMusic is developed by **[jaypakash sahu](https://github.com/ks3695602-sys)**.
 
-It would not exist without these projects and communities:
+FluentMusic for Windows is built on the open-source [FluentMusic for Windows](https://github.com/Ivorisnoob/koda-windows) engine and shell by Ivorisnoob, also GPL-3.0. Its internal project namespaces, the `%LOCALAPPDATA%\FluentMusic` data folder, the `fluentmusic://` protocol and the `FluentMusic.Desktop` app identity are kept for compatibility with existing libraries and shortcuts.
+
+FluentMusic for Android exists because of these projects and communities:
 
 - **[Musify](https://github.com/gokadzev/Musify)** by Valeri Gokadze — the audio core and foundation FluentMusic grew from.
-- **[BitChord](https://github.com/kushagrasinghx/BitChord)** by Kushagra Singh — reference for the InnerTube client catalog, BotGuard/PO-token flow and the ArchiveTune lyrics modules.
+- **[BitChord](https://github.com/kushagrasinghx/BitChord)** by Kushagra Singh — reference for the InnerTube client catalog, BotGuard/PO-token flow and ArchiveTune lyrics modules.
 - **[Mornye](https://github.com/mornyeapp/Mornye)** — reference for the player stage, lyric presentation and multi-client stream ladder.
 - **[ZenMusic](https://github.com/vorlon-dev/Zen-music)** — the tokenless stream resolver fast path.
 - **[Gyawun Music](https://github.com/sheikhhaziq/gyawun_music)** — reference for the bounded-range retry policy.
 - **[liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)** — the real shader-based liquid-glass toolkit, vendored and patched for FluentMusic.
 - **[flutter_lyric](https://pub.dev/packages/flutter_lyric)**, **[just_audio](https://pub.dev/packages/just_audio)**, **[audio_service](https://pub.dev/packages/audio_service)** and the wider Flutter community.
+- **[WinUI.Composition.Hlsl](https://github.com/Millennium-Science-Technology-R-D-Inst/WinUI.Composition.Hlsl)** by Millennium Science Technology R&D Inst (MIT) — the real optical liquid glass on the Windows floating player capsule.
 
 ### Lyrics and metadata
 
 Thanks to **[BetterLyrics](https://github.com/better-lyrics/better-lyrics)**, **[YouLy+](https://github.com/ibratabian17/YouLyPlus)**, **[Binimum](https://lyrics-api.binimum.org)**, **[LRCLIB](https://lrclib.net)**, **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)**, **[Unison](https://unison.betterlyrics.org)**, **[KuGou](https://www.kugou.com)**, **[Megalobiz](https://www.megalobiz.com)** and **YouTube Music** for the lyrics and metadata that make the experience possible.
 
-Lyrics remain the property of their authors and rights holders. FluentMusic only displays them for personal playback and does not redistribute lyric files.
-
-The complete licences, attribution requirements and service notes are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Lyrics remain the property of their authors and rights holders. FluentMusic only displays them for personal playback and does not redistribute lyric files. The complete licences, attribution requirements and service notes are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
-<div align="center">
+## Disclaimer
 
-## Contributing
-
-</div>
-
-Contributions are welcome — bug reports, provider fixes, accessibility improvements, tests and documentation are all useful.
-
-1. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
-2. Fork the repository and create a focused branch.
-3. Make the change and add or update tests where it makes sense.
-4. Run the checks before opening a pull request:
-
-```bash
-flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test
-```
-
-5. Open a pull request explaining the problem, the change and how you tested it.
-
-For playback bugs, include your app version, Android version, device model and any relevant details from **Settings → Playback → Stream Diagnostics**. Please do not paste cookies, API keys or other private account data into an issue.
-
----
-
-<div align="center">
-
-## Support
-
-</div>
-
-The best support is a clear issue report or a pull request. If FluentMusic has earned a place in your rotation, star the repository and share it with someone who still types song names into a search box.
-
-[**Report a bug**](https://github.com/ks3695602-sys/FluentMusic-Flutter/issues) · [**Request a feature**](https://github.com/ks3695602-sys/FluentMusic-Flutter/issues) · [**View releases**](https://github.com/ks3695602-sys/FluentMusic-Flutter/releases)
-
----
-
-<div align="center">
-
-## Disclaimer & legal notice
-
-</div>
-
-FluentMusic is an independent, community-driven third-party audio player. It is **not associated with Google LLC, YouTube, YouTube Music, Spotify, JioSaavn, or any of their parent companies**.
+FluentMusic is an independent, community-driven third-party audio player. It is **not associated with Google LLC, YouTube, YouTube Music, Spotify, JioSaavn, Last.fm, Discord, or any of their parent companies**.
 
 - **No media hosting.** FluentMusic does not host, upload or store copyrighted music files. It acts as an interface to public, public-facing or user-authenticated APIs, and to media the user already has access to.
 - **Personal use.** The project is intended for personal research, education and fair use. You are responsible for ensuring that your usage complies with your local copyright laws and the terms of service of the sources you access.
@@ -371,25 +527,25 @@ FluentMusic is an independent, community-driven third-party audio player. It is 
 
 ---
 
-<div align="center">
-
 ## License
 
-</div>
+FluentMusic is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [`LICENSE`](LICENSE) for the full text.
 
-FluentMusic is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+If you distribute a modified build, you must make the corresponding source available under the same licence. Third-party notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-See [`LICENSE`](LICENSE) for the full text. If you distribute a modified build, you must make the corresponding source available under the same licence.
-
-<br/>
+---
 
 <div align="center">
 
-<sub>Built with Flutter. Designed for the joy of listening.</sub>
+**Found a bug or have an idea?**
+
+[**Report a bug**](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/issues) · [**Request a feature**](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/issues) · [**View releases**](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases)
+
+<sub>Built with WinUI 3 and Flutter. Designed for the joy of listening.</sub>
 
 <br/><br/>
 
-<a href="https://github.com/ks3695602-sys/FluentMusic-Flutter">
+<a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter">
   <img src="https://img.shields.io/badge/Star%20FluentMusic-on%20GitHub-181717?style=for-the-badge&labelColor=0d1117&logo=github&logoColor=white" alt="Star FluentMusic on GitHub" />
 </a>
 

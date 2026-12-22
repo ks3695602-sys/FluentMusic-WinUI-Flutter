@@ -195,4 +195,4 @@ for complying with the terms of service of the sources they access.
 ---
 
 If you believe a notice is missing or incorrect, please open an issue at
-<https://github.com/ks3695602-sys/FluentMusic-Flutter/issues>.
+<https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/issues>.
