@@ -1,0 +1,16 @@
+﻿FluentMusic Icons
+=================
+
+FluentMusicIcons.ttf is a modified subset of CupertinoIcons 2.0.0
+(https://pub.dev/packages/cupertino_icons), Copyright (c) 2016 Vladimir
+Kharlampidi, licensed under the MIT License (see LICENSE.txt).
+
+Modifications for FluentMusic:
+- Subset to the icons FluentMusic uses: macOS-style rounded outlines for
+  navigation and toolbar chrome, with solid glyphs for transport, heart-fill
+  and star states.
+- Glyphs are centred and rescaled to a 960-unit em so they line up with the app's
+  existing FontIcon sizes.
+- Remapped onto FluentMusic's existing glyph codepoints so the set drops into the
+  native WinUI icon slots without touching XAML or code glyph strings.
+- Renamed to the "FluentMusic Icons" family for the app bundle.

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FluentMusic.Core/FluentMusic.Core.csproj" />
+    <Project Path="src/FluentMusic/FluentMusic.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FluentMusic.Core.Tests/FluentMusic.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The single-file Windows setup: a WiX Burn bundle that wraps the MSI, so a
+  listener can download one setup.exe, double-click it, and get the same
+  per-user install and Start menu entry Windows Installer creates.
+
+  Build it with the published MSI:
+      wix build installer\Bundle.wxs -arch x64 `
+          -d MsiPath=<FluentMusic.msi> -d ProductVersion=0.5.0.0 `
+          -ext WixToolset.BootstrapperApplications.wixext `
+          -o FluentMusic-setup.exe
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+
+  <Bundle Name="FluentMusic Setup"
+          Version="$(var.ProductVersion)"
+          Manufacturer="FluentMusic"
+          UpgradeCode="9D4B7C2E-6A1F-4E8B-B3A5-7C2D1F9E4A63">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+          Theme="hyperlinkLicense"
+          LicenseUrl="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/blob/main/LICENSE"
+          ShowVersion="yes" />
+    </BootstrapperApplication>
+
+    <Chain>
+      <MsiPackage SourceFile="$(var.MsiPath)" />
+    </Chain>
+  </Bundle>
+</Wix>

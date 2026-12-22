@@ -1,0 +1,790 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="FluentMusic.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helpers="using:FluentMusic.Helpers"
+    xmlns:controls="using:FluentMusic.Controls"
+    xmlns:hlsl="using:WinUI.Composition.Hlsl">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- FluentMusic design tokens: soft glass surfaces over the window's Mica/Acrylic
+                 backdrop. Every brush adapts to Light and Dark so the app never falls back to
+                 a solid black or white sheet. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <!-- Text fills pinned here as well as in WinUI's theme dictionaries: code
+                         that reads Application.Current.Resources by key must always find them. -->
+                    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#C5FFFFFF" />
+                    <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="#87FFFFFF" />
+                    <SolidColorBrush x:Key="FmSurfaceBrush" Color="#16FFFFFF" />
+                    <SolidColorBrush x:Key="FmSurfaceStrongBrush" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="FmSurfaceStrokeBrush" Color="#24FFFFFF" />
+                    <SolidColorBrush x:Key="FmGlassPillBrush" Color="#22FFFFFF" />
+                    <SolidColorBrush x:Key="FmGlassStrokeBrush" Color="#3DFFFFFF" />
+                    <!-- Monochrome volume/scrubber controls inside the player capsule, like the
+                         reference bar's all-neutral utility cluster. -->
+                    <Color x:Key="FmCapsuleSliderColor">#D9FFFFFF</Color>
+                    <Color x:Key="FmCapsuleSliderThumbColor">#F2FFFFFF</Color>
+                    <Color x:Key="FmCapsuleSliderTrackColor">#26FFFFFF</Color>
+                    <AcrylicBrush x:Key="FmGlassFillBrush" TintColor="#1C1C1E" TintOpacity="0.55" TintLuminosityOpacity="0.45" FallbackColor="#1C1C1E" />
+                    <!-- Real refractive liquid glass (WinUI.Composition.Hlsl) is the capsule
+                         itself: the Border behind it is transparent, so the shader bends the
+                         live page content behind the capsule. The fallback is a translucent
+                         tint used only if the effect cannot be created. -->
+                    <hlsl:LiquidGlassBrush x:Key="FmCapsuleGlassBrush"
+                                           CornerRadius="26"
+                                           BlurRadius="3.5"
+                                           RefractionStrength="98"
+                                           DispersionStrength="3.4"
+                                           BezelWidth="14"
+                                           GlassThickness="55"
+                                           RefractiveIndex="2.5"
+                                           BorderThickness="1.5"
+                                           HighlightStrength="1"
+                                           HighlightSharpness="2.7"
+                                           SpecularWidth="2.65"
+                                           InnerShadowStrength="0.29"
+                                           TintRed="0.07"
+                                           TintGreen="0.075"
+                                           TintBlue="0.095"
+                                           TintOpacity="0.39"
+                                           Saturation="1.25"
+                                           RefFresnelFactor="25"
+                                           RefFresnelRange="19"
+                                           RefFresnelHardness="6"
+                                           MaterialOpacity="1"
+                                           FallbackColor="#BF1C1C1E" />
+                    <!-- The Up Next strip is a shorter capsule; same Glass Lab values, clamped radius. -->
+                    <hlsl:LiquidGlassBrush x:Key="FmUpNextGlassBrush"
+                                           CornerRadius="16"
+                                           BlurRadius="3.5"
+                                           RefractionStrength="98"
+                                           DispersionStrength="3.4"
+                                           BezelWidth="14"
+                                           GlassThickness="55"
+                                           RefractiveIndex="2.5"
+                                           BorderThickness="1.2"
+                                           HighlightStrength="1"
+                                           HighlightSharpness="2.7"
+                                           SpecularWidth="2.65"
+                                           InnerShadowStrength="0.29"
+                                           TintRed="0.07"
+                                           TintGreen="0.075"
+                                           TintBlue="0.095"
+                                           TintOpacity="0.39"
+                                           Saturation="1.25"
+                                           RefFresnelFactor="25"
+                                           RefFresnelRange="19"
+                                           RefFresnelHardness="6"
+                                           MaterialOpacity="1"
+                                           FallbackColor="#BF1C1C1E" />
+                    <SolidColorBrush x:Key="FmCapsuleLcdBrush" Color="#4D000000" />
+                    <!-- A faint theme-coloured layer behind the glass. The backdrop sampler
+                         sees transparent/white where the page is blank; this gives it the
+                         theme's own straight colour to refract instead of leaking white. -->
+                    <SolidColorBrush x:Key="FmCapsuleBackingBrush" Color="#40181A20" />
+                    <!-- Now Playing's floating corner pills are small (44px) utility
+                         controls: in-app Acrylic frosts the mesh behind them without the
+                         heavy refraction a large liquid-glass lens needs. The solid backing
+                         is kept for the pill's opaque fallback. -->
+                    <SolidColorBrush x:Key="FmPillBackingBrush" Color="#CC181B26" />
+                    <AcrylicBrush x:Key="FmPillAcrylicBrush"
+                                  TintColor="#181B26"
+                                  TintOpacity="0.32"
+                                  TintLuminosityOpacity="0.42"
+                                  FallbackColor="#CC181B26" />
+                    <SolidColorBrush x:Key="FmSidebarTintBrush" Color="#4D1C1C1E" />
+                    <SolidColorBrush x:Key="FmSidebarEdgeBrush" Color="#1AFFFFFF" />
+                    <!-- Slim, neutral scroll thumbs: no acrylic track, so the page's own
+                         colour never bleeds into a wide band down the side. -->
+                    <SolidColorBrush x:Key="FmScrollThumbBrush" Color="#59FFFFFF" />
+                    <SolidColorBrush x:Key="FmScrollThumbPointerOverBrush" Color="#8CFFFFFF" />
+                    <SolidColorBrush x:Key="FmScrollThumbPressedBrush" Color="#B3FFFFFF" />
+                    <LinearGradientBrush x:Key="FmAccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FFFF6B85" Offset="0" />
+                        <GradientStop Color="#FFD94A6A" Offset="1" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="FmAccentSoftBrush" Color="#2EFF7B93" />
+                    <Color x:Key="SystemAccentColor">#FF7B93</Color>
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#D9FF7B93" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#99FF7B93" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#CCFF7B93" />
+                    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ProgressBarForeground" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF7B93" />
+                    <SolidColorBrush x:Key="InfoBadgeBackground" Color="#2EFFFFFF" />
+                    <SolidColorBrush x:Key="InfoBadgeForeground" Color="#FFFFFF" />
+                    <LinearGradientBrush x:Key="FmGlassHighlightBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#38FFFFFF" Offset="0" />
+                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="FmPaneShadeBrush" StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#1AFFFFFF" Offset="0" />
+                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#E4000000" />
+                    <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#9E000000" />
+                    <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="#72000000" />
+                    <SolidColorBrush x:Key="FmSurfaceBrush" Color="#99FFFFFF" />
+                    <SolidColorBrush x:Key="FmSurfaceStrongBrush" Color="#D9FFFFFF" />
+                    <SolidColorBrush x:Key="FmSurfaceStrokeBrush" Color="#1F000000" />
+                    <SolidColorBrush x:Key="FmGlassPillBrush" Color="#B8FFFFFF" />
+                    <SolidColorBrush x:Key="FmGlassStrokeBrush" Color="#29000000" />
+                    <!-- Monochrome volume/scrubber controls inside the player capsule, like the
+                         reference bar's all-neutral utility cluster. -->
+                    <Color x:Key="FmCapsuleSliderColor">#99000000</Color>
+                    <Color x:Key="FmCapsuleSliderThumbColor">#B3000000</Color>
+                    <Color x:Key="FmCapsuleSliderTrackColor">#26000000</Color>
+                    <AcrylicBrush x:Key="FmGlassFillBrush" TintColor="#F7F7FA" TintOpacity="0.55" TintLuminosityOpacity="0.65" FallbackColor="#F2F2F7" />
+                    <hlsl:LiquidGlassBrush x:Key="FmCapsuleGlassBrush"
+                                           CornerRadius="29"
+                                           BlurRadius="3"
+                                           RefractionStrength="42"
+                                           DispersionStrength="2.9"
+                                           BezelWidth="18"
+                                           GlassThickness="70"
+                                           RefractiveIndex="1.51"
+                                           BorderThickness="1.5"
+                                           HighlightStrength="0.9"
+                                           HighlightSharpness="3.7"
+                                           SpecularWidth="1.15"
+                                           InnerShadowStrength="0.18"
+                                           TintRed="1"
+                                           TintGreen="1"
+                                           TintBlue="1"
+                                           TintOpacity="0.59"
+                                           Saturation="1.2"
+                                           RefFresnelFactor="40"
+                                           RefFresnelRange="16"
+                                           RefFresnelHardness="30"
+                                           MaterialOpacity="1"
+                                           FallbackColor="#BFF2F2F7" />
+                    <hlsl:LiquidGlassBrush x:Key="FmUpNextGlassBrush"
+                                           CornerRadius="16"
+                                           BlurRadius="3"
+                                           RefractionStrength="42"
+                                           DispersionStrength="2.9"
+                                           BezelWidth="18"
+                                           GlassThickness="70"
+                                           RefractiveIndex="1.51"
+                                           BorderThickness="1.2"
+                                           HighlightStrength="0.9"
+                                           HighlightSharpness="3.7"
+                                           SpecularWidth="1.15"
+                                           InnerShadowStrength="0.18"
+                                           TintRed="1"
+                                           TintGreen="1"
+                                           TintBlue="1"
+                                           TintOpacity="0.59"
+                                           Saturation="1.2"
+                                           RefFresnelFactor="40"
+                                           RefFresnelRange="16"
+                                           RefFresnelHardness="30"
+                                           MaterialOpacity="1"
+                                           FallbackColor="#BFF2F2F7" />
+                    <SolidColorBrush x:Key="FmCapsuleLcdBrush" Color="#66FFFFFF" />
+                    <SolidColorBrush x:Key="FmCapsuleBackingBrush" Color="#40F4F4FA" />
+                    <SolidColorBrush x:Key="FmPillBackingBrush" Color="#CCF1F2F8" />
+                    <AcrylicBrush x:Key="FmPillAcrylicBrush"
+                                  TintColor="#F4F5FA"
+                                  TintOpacity="0.35"
+                                  TintLuminosityOpacity="0.55"
+                                  FallbackColor="#CCF1F2F8" />
+                    <SolidColorBrush x:Key="FmSidebarTintBrush" Color="#59F7F7FA" />
+                    <SolidColorBrush x:Key="FmSidebarEdgeBrush" Color="#14000000" />
+                    <SolidColorBrush x:Key="FmScrollThumbBrush" Color="#59000000" />
+                    <SolidColorBrush x:Key="FmScrollThumbPointerOverBrush" Color="#8C000000" />
+                    <SolidColorBrush x:Key="FmScrollThumbPressedBrush" Color="#B3000000" />
+                    <LinearGradientBrush x:Key="FmAccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#FFE85A78" Offset="0" />
+                        <GradientStop Color="#FFC93A5C" Offset="1" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="FmAccentSoftBrush" Color="#24D94A6A" />
+                    <Color x:Key="SystemAccentColor">#FFD94A6A</Color>
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#D9D94A6A" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#99D94A6A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#CCD94A6A" />
+                    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ProgressBarForeground" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#D94A6A" />
+                    <SolidColorBrush x:Key="InfoBadgeBackground" Color="#14000000" />
+                    <SolidColorBrush x:Key="InfoBadgeForeground" Color="#1C1C1E" />
+                    <LinearGradientBrush x:Key="FmGlassHighlightBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#B3FFFFFF" Offset="0" />
+                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="FmPaneShadeBrush" StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#14000000" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Scrollbars: a 4px neutral thumb in a 12px hit strip, with no acrylic
+                 track. WinUI's stock bar is 16px wide and paints an acrylic lane, which
+                 picks up the page's accent wash and reads as a heavy tinted stripe. -->
+            <ControlTemplate x:Key="FmScrollPageButtonTemplate" TargetType="RepeatButton">
+                <Grid Background="Transparent" />
+            </ControlTemplate>
+            <!-- The Thumb fills the whole 12px strip so it is easy to grab; only the
+                 centred 4px pill is painted. Hovering widens the pill to 6px. -->
+            <ControlTemplate x:Key="FmScrollThumbTemplate" TargetType="Thumb">
+                <Grid Background="Transparent">
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Target="ThumbVisual.Width" Value="6" />
+                                    <Setter Target="ThumbVisual.Background" Value="{ThemeResource FmScrollThumbPointerOverBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <VisualState.Setters>
+                                    <Setter Target="ThumbVisual.Width" Value="6" />
+                                    <Setter Target="ThumbVisual.Background" Value="{ThemeResource FmScrollThumbPressedBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Disabled" />
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Border
+                        x:Name="ThumbVisual"
+                        Width="4"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Stretch"
+                        Background="{ThemeResource FmScrollThumbBrush}"
+                        CornerRadius="2" />
+                </Grid>
+            </ControlTemplate>
+            <ControlTemplate x:Key="FmScrollHorizontalThumbTemplate" TargetType="Thumb">
+                <Grid Background="Transparent">
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Target="ThumbVisual.Height" Value="6" />
+                                    <Setter Target="ThumbVisual.Background" Value="{ThemeResource FmScrollThumbPointerOverBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <VisualState.Setters>
+                                    <Setter Target="ThumbVisual.Height" Value="6" />
+                                    <Setter Target="ThumbVisual.Background" Value="{ThemeResource FmScrollThumbPressedBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Disabled" />
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Border
+                        x:Name="ThumbVisual"
+                        Height="4"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource FmScrollThumbBrush}"
+                        CornerRadius="2" />
+                </Grid>
+            </ControlTemplate>
+            <Style TargetType="ScrollBar">
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid Background="Transparent">
+                                <Grid x:Name="VerticalRoot" Width="12" HorizontalAlignment="Right" Background="Transparent">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <RepeatButton
+                                        x:Name="VerticalLargeDecrease"
+                                        Grid.Row="0"
+                                        Height="0"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Top"
+                                        IsTabStop="False"
+                                        Template="{StaticResource FmScrollPageButtonTemplate}" />
+                                    <Thumb
+                                        x:Name="VerticalThumb"
+                                        Grid.Row="1"
+                                        Width="12"
+                                        MinHeight="24"
+                                        HorizontalAlignment="Stretch"
+                                        Template="{StaticResource FmScrollThumbTemplate}" />
+                                    <RepeatButton
+                                        x:Name="VerticalLargeIncrease"
+                                        Grid.Row="2"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch"
+                                        IsTabStop="False"
+                                        Template="{StaticResource FmScrollPageButtonTemplate}" />
+                                </Grid>
+                                <Grid x:Name="HorizontalRoot" Height="12" VerticalAlignment="Bottom" Background="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <RepeatButton
+                                        x:Name="HorizontalLargeDecrease"
+                                        Grid.Column="0"
+                                        Width="0"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Stretch"
+                                        IsTabStop="False"
+                                        Template="{StaticResource FmScrollPageButtonTemplate}" />
+                                    <Thumb
+                                        x:Name="HorizontalThumb"
+                                        Grid.Column="1"
+                                        Height="12"
+                                        MinWidth="24"
+                                        VerticalAlignment="Stretch"
+                                        Template="{StaticResource FmScrollHorizontalThumbTemplate}" />
+                                    <RepeatButton
+                                        x:Name="HorizontalLargeIncrease"
+                                        Grid.Column="2"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Stretch"
+                                        IsTabStop="False"
+                                        Template="{StaticResource FmScrollPageButtonTemplate}" />
+                                </Grid>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- FluentMusic's icon font, derived from CupertinoIcons
+                 (MIT; see Assets/Fonts/NOTICE.txt): macOS-style rounded
+                 outlines with solid transport, star and heart-fill glyphs.
+                 Codepoints stay on the app's existing glyph values, so every
+                 FontIcon picks up the new shapes. -->
+            <FontFamily x:Key="FmIconFont">ms-appx:///Assets/Fonts/FluentMusicIcons.ttf#FluentMusic Icons</FontFamily>
+
+            <helpers:SecondsTextConverter x:Key="SecondsText" />
+            <helpers:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+
+            <!-- FluentMusic-rounder geometry: the 8 / 16 / 20 / 28 pattern. -->
+            <CornerRadius x:Key="CoverRadius">18</CornerRadius>
+            <CornerRadius x:Key="ThumbRadius">9</CornerRadius>
+            <CornerRadius x:Key="CardRadius">22</CornerRadius>
+            <CornerRadius x:Key="GlassRadius">28</CornerRadius>
+
+            <!-- A compact pill-shaped search field for the 32px title bar. The stock
+                 AutoSuggestBox text box asks for 32px + padding, which clips there. -->
+            <Style x:Key="TitleSearchTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}">
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="FmSectionHeaderStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="4,0,0,8" />
+            </Style>
+
+            <!-- A circular glass button for top bars and floating controls. -->
+            <Style x:Key="GlassIconButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource FmGlassPillBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource FmGlassStrokeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="18" />
+            </Style>
+
+            <!-- A bare monochrome glyph button: hover is a soft pill, never a circle or fill. -->
+            <Style x:Key="GlyphButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="16" />
+            </Style>
+
+            <!-- A glyph toggle: off is a secondary monochrome glyph, on is the rose accent
+                 glyph on a soft accent disc. -->
+            <Style x:Key="GlyphToggleStyle" TargetType="ToggleButton">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled" />
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Unchecked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Content.Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="{ThemeResource FmAccentSoftBrush}" />
+                                                <Setter Target="Content.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Indeterminate" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- A glass-pill toggle for Now Playing's corner controls: on shows a translucent pill. -->
+            <Style x:Key="GlassPillToggleStyle" TargetType="ToggleButton">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="#1AFFFFFF" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="#2EFFFFFF" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled" />
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Unchecked" />
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Background" Value="#26FFFFFF" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Indeterminate" />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- The old FluentMusic-for-YTM player capsule's rose gradient play circle. -->
+            <Style x:Key="AccentPlayButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="17" />
+                <Setter Property="Background" Value="{ThemeResource FmAccentGradientBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.9" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.78" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="Root.Opacity" Value="0.38" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Dense catalog rows: 56 tall, no hover inflation. -->
+            <Style x:Key="CatalogRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="MinHeight" Value="56" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+
+            <Style x:Key="CardItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="Padding" Value="6" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Style>
+
+            <!-- The same card metrics on a GridView: its container is a GridViewItem, and a style for
+                 the wrong container type fails inside XAML when the first item is realized. -->
+            <Style x:Key="CardGridItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                <Setter Property="Padding" Value="6" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Style>
+
+            <!-- A song row: thumb, title over artist line, video chip, duration. -->
+            <DataTemplate x:Key="SongRowTemplate">
+                <Grid Height="56" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="{StaticResource ThumbRadius}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xEC4F;" FontSize="14" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="40" helpers:Art.Source="{Binding Artwork}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding ArtistLine}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                        <Border Padding="6,1" CornerRadius="6" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" Visibility="{Binding IsVideo, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Video" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <controls:DownloadIndicator VerticalAlignment="Center" />
+                        <TextBlock MinWidth="40" TextAlignment="Right" Text="{Binding Duration, Converter={StaticResource SecondsText}}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
+            <!-- A numbered track row (album, playlist): #, title/artist, album, duration. -->
+            <DataTemplate x:Key="TrackRowTemplate">
+                <Grid Height="56" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Number}" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <Border Grid.Column="1" Width="40" Height="40" CornerRadius="{StaticResource ThumbRadius}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xEC4F;" FontSize="14" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="40" helpers:Art.Source="{Binding Artwork}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding ArtistLine}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" Text="{Binding AlbumTitle}" VerticalAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Grid.Column="4" MinWidth="40" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Duration, Converter={StaticResource SecondsText}}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                </Grid>
+            </DataTemplate>
+
+            <!-- An album's own table: #, title over artist, duration (the cover is the header's). -->
+            <DataTemplate x:Key="AlbumTrackRowTemplate">
+                <Grid Height="52" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Number}" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding ArtistLine}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" MinWidth="40" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Duration, Converter={StaticResource SecondsText}}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                </Grid>
+            </DataTemplate>
+
+            <!-- A collection row (album, playlist, artist in lists): thumb, title, subtitle. -->
+            <DataTemplate x:Key="CardRowTemplate">
+                <Grid Height="56" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="{StaticResource ThumbRadius}" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xE93C;" FontSize="14" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="40" helpers:Art.Source="{Binding Artwork}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
+            <!-- Cards: covers are the only objects, on shelves only. -->
+            <DataTemplate x:Key="SquareCardTemplate">
+                <StackPanel Width="160" Spacing="2">
+                    <Border Width="160" Height="160" CornerRadius="{StaticResource CoverRadius}" Background="{ThemeResource SubtleFillColorSecondaryBrush}" Margin="0,0,0,6">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xE93C;" FontSize="28" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="160" helpers:Art.Source="{Binding Artwork}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                </StackPanel>
+            </DataTemplate>
+
+            <DataTemplate x:Key="RoundCardTemplate">
+                <StackPanel Width="160" Spacing="2">
+                    <Border Width="160" Height="160" CornerRadius="80" Background="{ThemeResource SubtleFillColorSecondaryBrush}" Margin="0,0,0,6">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xE77B;" FontSize="28" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="160" helpers:Art.Source="{Binding Artwork}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Title}" HorizontalAlignment="Center" TextAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding Subtitle}" HorizontalAlignment="Center" TextAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- A video on a list: the frame is the card, title and byline under it. The size comes
+                 from VideoGrid, so a row of cards always fills the page. -->
+            <Style x:Key="VideoCardItemStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                <Setter Property="Padding" Value="6" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+            </Style>
+
+            <DataTemplate x:Key="VideoCardTemplate">
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border CornerRadius="16" Background="{ThemeResource SubtleFillColorSecondaryBrush}" helpers:VideoGrid.Frame="True">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xE786;" FontSize="24" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:VideoArt.Quick="{Binding Video}" Stretch="UniformToFill" />
+                            <Image helpers:VideoArt.Pixels="560" helpers:VideoArt.Video="{Binding Video}" Stretch="UniformToFill" />
+                            <Border Margin="6" Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="6" Background="#CC000000" Visibility="{Binding HasDuration, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding Duration}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="White" />
+                            </Border>
+                            <ProgressBar VerticalAlignment="Bottom" Minimum="0" Maximum="1" Value="{Binding Progress}" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Row="1" Spacing="2">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Byline}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
+            <!-- Up Next: a small frame beside its title. -->
+            <DataTemplate x:Key="VideoRowTemplate">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="144" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="144" Height="81" CornerRadius="12" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                        <Grid>
+                            <Image helpers:VideoArt.Quick="{Binding Video}" Stretch="UniformToFill" />
+                            <Image helpers:VideoArt.Pixels="288" helpers:VideoArt.Video="{Binding Video}" Stretch="UniformToFill" />
+                            <Border Margin="4" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="5" Background="#CC000000" Visibility="{Binding HasDuration, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding Duration}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="White" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top">
+                        <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Byline}" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="ChannelCardTemplate">
+                <StackPanel Spacing="2" Padding="6">
+                    <Border Width="120" Height="120" CornerRadius="60" HorizontalAlignment="Center" Background="{ThemeResource SubtleFillColorSecondaryBrush}" Margin="0,0,0,6">
+                        <Grid>
+                            <FontIcon FontFamily="{StaticResource FmIconFont}" Glyph="&#xE77B;" FontSize="24" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image helpers:Art.Pixels="120" helpers:Art.Source="{Binding Avatar}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" TextAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{Binding Detail}" HorizontalAlignment="Center" TextAlignment="Center" Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+            </DataTemplate>
+
+            <helpers:CardTemplateSelector
+                x:Key="CardSelector"
+                Square="{StaticResource SquareCardTemplate}"
+                Round="{StaticResource RoundCardTemplate}" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
