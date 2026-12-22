@@ -1,7 +1,7 @@
 <div align="center">
 
 <p>
-  <img src="assets/images/appicon_rounded.png" width="96" alt="FluentMusic for Android icon" />
+  <img src="docs/images/fluentmusic-icon.png" width="96" alt="FluentMusic for Android icon" />
   &nbsp;&nbsp;&nbsp;&nbsp;
   <img src="docs/images/windows/icon.png" width="96" alt="FluentMusic for Windows icon" />
 </p>
@@ -39,7 +39,7 @@
   <p><a href="#-fluentmusic-for-windows"><b>Explore Windows →</b></a></p>
 </td>
 <td width="50%" valign="top" align="center">
-  <img src="assets/images/appicon_rounded.png" width="84" alt="FluentMusic for Android" />
+  <img src="docs/images/fluentmusic-icon.png" width="84" alt="FluentMusic for Android" />
   <h3>FluentMusic for Android</h3>
   <p><b>Flutter 3.47 · Real shader liquid glass · Android 7.0+</b></p>
   <p>Shader-based liquid glass, Mornye and Material styles, glowing word-synced lyrics, offline downloads, an equalizer, Android Auto and optional YouTube Music sync.</p>
@@ -51,7 +51,7 @@
 <p align="center">
   <img src="docs/images/windows/home.png" width="64%" alt="FluentMusic for Windows home screen" />
   &nbsp;
-  <img src="assets/images/android-player.jpg" width="17.5%" alt="FluentMusic for Android player" />
+  <img src="docs/images/android/player-blinding-lights.jpg" width="15%" alt="FluentMusic for Android player" />
 </p>
 <p align="center"><sub><b>Windows 11 (WinUI 3)</b> and <b>Android (Flutter)</b> — the same library, lyrics and liquid glass in two native homes.</sub></p>
 
@@ -93,7 +93,7 @@
 <table>
 <tr>
 <td width="34%" valign="top">
-  <img src="assets/images/appicon_rounded.png" width="56" alt="FluentMusic for Android" />
+  <img src="docs/images/fluentmusic-icon.png" width="56" alt="FluentMusic for Android" />
   <h4>FluentMusic for Android 1.5.7</h4>
   <p><b>Universal APK</b> — one build for ARM and ARM64 phones. No account required.</p>
   <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-universal-release.apk"><b>Download APK</b></a></p>
@@ -264,16 +264,30 @@ on the `winui` branch for the Windows list of changes.
 <table>
 <tr>
 <td width="33%" align="center">
-  <img src="assets/images/ios-player.jpg" alt="FluentMusic for Android full player" />
-  <br/><sub><b>Player</b> — album-art hero, transport and glass controls.</sub>
+  <img src="docs/images/android/home-dark.jpg" alt="FluentMusic for Android home in dark mode" />
+  <br/><sub><b>Home</b> — recently played, Music Videos, your listening stats and a glass mini player.</sub>
 </td>
 <td width="33%" align="center">
-  <img src="assets/images/fullscreen_app.png" alt="FluentMusic for Android home" />
-  <br/><sub><b>Home</b> — quick picks, mood shelves and a floating mini player.</sub>
+  <img src="docs/images/android/player.jpg" alt="FluentMusic for Android full player" />
+  <br/><sub><b>Player</b> — album-art hero over an ambient backdrop, synced lyric and glass controls.</sub>
 </td>
 <td width="33%" align="center">
-  <img src="assets/images/edge_to_edge.png" alt="FluentMusic for Android light theme" />
-  <br/><sub><b>Light theme</b> — readable glass and edge-to-edge navigation.</sub>
+  <img src="docs/images/android/glass-menu.jpg" alt="FluentMusic for Android glass overflow menu" />
+  <br/><sub><b>Glass menu</b> — Play next, queue, offline, lyrics offset and Convert to Video.</sub>
+</td>
+</tr>
+<tr>
+<td width="33%" align="center">
+  <img src="docs/images/android/home-light.jpg" alt="FluentMusic for Android home in light theme" />
+  <br/><sub><b>Light theme</b> — Top Picks, readable glass and the floating mini player.</sub>
+</td>
+<td width="33%" align="center">
+  <img src="docs/images/android/explore.jpg" alt="FluentMusic for Android Explore page" />
+  <br/><sub><b>Explore</b> — Music Shorts, recent searches and editorial playlists.</sub>
+</td>
+<td width="33%" align="center">
+  <img src="docs/images/android/library.jpg" alt="FluentMusic for Android Library page" />
+  <br/><sub><b>Library</b> — listening time, downloads, local music and playlists.</sub>
 </td>
 </tr>
 </table>
