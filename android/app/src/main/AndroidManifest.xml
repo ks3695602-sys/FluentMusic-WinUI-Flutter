@@ -21,7 +21,7 @@
      https://developer.android.com/training/package-visibility and
      https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
 
-    In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+     In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
@@ -32,7 +32,8 @@
     <application
         android:label="FluentMusic"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_default_liquid"
+        android:roundIcon="@mipmap/ic_launcher_default_liquid"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true">
 
@@ -41,9 +42,13 @@
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="true" />
 
-        <!-- AudioServiceActivity -->
+        <!-- MainActivity extends audio_service's AudioServiceActivity so the
+             shared playback engine keeps working and the icon-switcher
+             MethodChannel can be registered. Launcher entries live on the
+             activity-alias declarations below so the home screen icon can be
+             switched without reinstalling. -->
         <activity
-            android:name="com.ryanheise.audioservice.AudioServiceActivity"
+            android:name="com.fluentmusic.app.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:allowCrossUidActivitySwitchFromBelow="false"
@@ -62,12 +67,6 @@
 
 
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
-
-            <!-- Main activity intent filter -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -101,6 +100,261 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Home screen icon styles, mirroring the 18 Windows FluentMusic
+             icon styles. Exactly one alias is enabled; MainActivity toggles
+             them through PackageManager.setComponentEnabledSetting. -->
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconDefaultLiquid"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_default_liquid"
+            android:roundIcon="@mipmap/ic_launcher_default_liquid"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconDefaultFlat"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_default_flat"
+            android:roundIcon="@mipmap/ic_launcher_default_flat"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconDefaultDark"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_default_dark"
+            android:roundIcon="@mipmap/ic_launcher_default_dark"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconDarkGraphite"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dark_graphite"
+            android:roundIcon="@mipmap/ic_launcher_dark_graphite"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconLiquidGlassDark"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_liquid_glass_dark"
+            android:roundIcon="@mipmap/ic_launcher_liquid_glass_dark"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconLiquidGlassOrb"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_liquid_glass_orb"
+            android:roundIcon="@mipmap/ic_launcher_liquid_glass_orb"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconDarkRound"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dark_round"
+            android:roundIcon="@mipmap/ic_launcher_dark_round"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconClearGlass"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_clear_glass"
+            android:roundIcon="@mipmap/ic_launcher_clear_glass"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconMonochrome"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_monochrome"
+            android:roundIcon="@mipmap/ic_launcher_monochrome"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconTintedPurple"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tinted_purple"
+            android:roundIcon="@mipmap/ic_launcher_tinted_purple"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconTintedAmber"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tinted_amber"
+            android:roundIcon="@mipmap/ic_launcher_tinted_amber"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconTintedGreen"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tinted_green"
+            android:roundIcon="@mipmap/ic_launcher_tinted_green"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconTintedBlue"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tinted_blue"
+            android:roundIcon="@mipmap/ic_launcher_tinted_blue"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconNeonPurple"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon_purple"
+            android:roundIcon="@mipmap/ic_launcher_neon_purple"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconNeonRed"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon_red"
+            android:roundIcon="@mipmap/ic_launcher_neon_red"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconNeonGreen"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon_green"
+            android:roundIcon="@mipmap/ic_launcher_neon_green"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconNeonAmber"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon_amber"
+            android:roundIcon="@mipmap/ic_launcher_neon_amber"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="com.fluentmusic.app.icons.IconNeonCyan"
+            android:targetActivity="com.fluentmusic.app.MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_neon_cyan"
+            android:roundIcon="@mipmap/ic_launcher_neon_cyan"
+            android:label="FluentMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Flutter embedding meta-data -->
         <meta-data

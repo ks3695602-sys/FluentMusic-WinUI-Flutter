@@ -85,6 +85,7 @@ flutter:
     - assets/images/updates/
     - assets/images/top_picks/
     - assets/images/moods/
+    - assets/images/app_icons/
     - assets/potoken/
 
   fonts:

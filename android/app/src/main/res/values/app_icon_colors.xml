@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_default_flat_background">#DE2E48</color>
+    <color name="ic_launcher_default_liquid_background">#D93246</color>
+    <color name="ic_launcher_default_dark_background">#242429</color>
+    <color name="ic_launcher_dark_graphite_background">#26262B</color>
+    <color name="ic_launcher_liquid_glass_dark_background">#4B262F</color>
+    <color name="ic_launcher_liquid_glass_orb_background">#CA425C</color>
+    <color name="ic_launcher_dark_round_background">#242228</color>
+    <color name="ic_launcher_clear_glass_background">#EEEFF3</color>
+    <color name="ic_launcher_monochrome_background">#F4F5F7</color>
+    <color name="ic_launcher_tinted_purple_background">#35293F</color>
+    <color name="ic_launcher_tinted_amber_background">#402D24</color>
+    <color name="ic_launcher_tinted_green_background">#2B3734</color>
+    <color name="ic_launcher_tinted_blue_background">#29353E</color>
+    <color name="ic_launcher_neon_purple_background">#2E2A39</color>
+    <color name="ic_launcher_neon_red_background">#3A252B</color>
+    <color name="ic_launcher_neon_green_background">#273130</color>
+    <color name="ic_launcher_neon_amber_background">#342E2B</color>
+    <color name="ic_launcher_neon_cyan_background">#282E32</color>
+</resources>

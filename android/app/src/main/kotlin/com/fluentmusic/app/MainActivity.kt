@@ -1,12 +1,17 @@
 package com.fluentmusic.app
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import androidx.core.view.WindowCompat
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false)
 
@@ -20,6 +25,90 @@ class MainActivity : FlutterActivity() {
   override fun onResume() {
     super.onResume()
     applyHighRefreshRate()
+  }
+
+  /**
+   * Registers the home-screen icon switcher channel.
+   *
+   * AudioServiceActivity shares one FlutterEngine with audio_service, so
+   * configureFlutterEngine runs on every attach without re-registering plugins.
+   */
+  override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+    super.configureFlutterEngine(flutterEngine)
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_ICON_CHANNEL)
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "getIconStyle" -> result.success(enabledIconStyle())
+          "setIconStyle" -> {
+            val style = call.argument<String>("style")
+            if (style == null) {
+              result.error("invalid_args", "Missing icon style", null)
+            } else {
+              result.success(applyIconStyle(style))
+            }
+          }
+          else -> result.notImplemented()
+        }
+      }
+  }
+
+  /** The alias currently exposed to the launcher, falling back to default. */
+  private fun enabledIconStyle(): String {
+    val pm = packageManager
+    val launchIntent = Intent(Intent.ACTION_MAIN)
+      .addCategory(Intent.CATEGORY_LAUNCHER)
+      .setPackage(packageName)
+    val resolved = runCatching {
+      pm.queryIntentActivities(launchIntent, 0)
+    }.getOrDefault(emptyList())
+    for (info in resolved) {
+      val name = info.activityInfo?.name ?: continue
+      val entry = ICON_ALIASES.entries.firstOrNull { it.value == name }
+      if (entry != null) return entry.key
+    }
+
+    for ((style, alias) in ICON_ALIASES) {
+      val state = runCatching {
+        pm.getComponentEnabledSetting(ComponentName(packageName, alias))
+      }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+      if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+        (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && alias == DEFAULT_ICON_ALIAS)
+      ) {
+        return style
+      }
+    }
+    return DEFAULT_ICON_STYLE
+  }
+
+  /**
+   * Enables the alias for [style] and disables the others.
+   *
+   * The new alias is enabled before the old ones are disabled so the launcher
+   * never sees zero launcher entries; DONT_KILL_APP keeps playback alive.
+   */
+  private fun applyIconStyle(style: String): Boolean {
+    val target = ICON_ALIASES[style] ?: return false
+    if (enabledIconStyle() == style) return true
+
+    val pm = packageManager
+    return try {
+      pm.setComponentEnabledSetting(
+        ComponentName(packageName, target),
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+        PackageManager.DONT_KILL_APP,
+      )
+      for ((otherStyle, alias) in ICON_ALIASES) {
+        if (otherStyle == style) continue
+        pm.setComponentEnabledSetting(
+          ComponentName(packageName, alias),
+          PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+          PackageManager.DONT_KILL_APP,
+        )
+      }
+      true
+    } catch (_: Exception) {
+      false
+    }
   }
 
   /**
@@ -64,5 +153,34 @@ class MainActivity : FlutterActivity() {
         }
       }
     }
+  }
+
+  companion object {
+    private const val APP_ICON_CHANNEL = "com.fluentmusic.app/app_icon"
+    private const val DEFAULT_ICON_STYLE = "default-liquid"
+    private const val DEFAULT_ICON_ALIAS =
+      "com.fluentmusic.app.icons.IconDefaultLiquid"
+
+    /** Mirrors the Windows FluentMusic icon catalogue and the manifest aliases. */
+    private val ICON_ALIASES = mapOf(
+      "default-flat" to "com.fluentmusic.app.icons.IconDefaultFlat",
+      "default-liquid" to "com.fluentmusic.app.icons.IconDefaultLiquid",
+      "default-dark" to "com.fluentmusic.app.icons.IconDefaultDark",
+      "dark-graphite" to "com.fluentmusic.app.icons.IconDarkGraphite",
+      "liquid-glass-dark" to "com.fluentmusic.app.icons.IconLiquidGlassDark",
+      "liquid-glass-orb" to "com.fluentmusic.app.icons.IconLiquidGlassOrb",
+      "dark-round" to "com.fluentmusic.app.icons.IconDarkRound",
+      "clear-glass" to "com.fluentmusic.app.icons.IconClearGlass",
+      "monochrome" to "com.fluentmusic.app.icons.IconMonochrome",
+      "tinted-purple" to "com.fluentmusic.app.icons.IconTintedPurple",
+      "tinted-amber" to "com.fluentmusic.app.icons.IconTintedAmber",
+      "tinted-green" to "com.fluentmusic.app.icons.IconTintedGreen",
+      "tinted-blue" to "com.fluentmusic.app.icons.IconTintedBlue",
+      "neon-purple" to "com.fluentmusic.app.icons.IconNeonPurple",
+      "neon-red" to "com.fluentmusic.app.icons.IconNeonRed",
+      "neon-green" to "com.fluentmusic.app.icons.IconNeonGreen",
+      "neon-amber" to "com.fluentmusic.app.icons.IconNeonAmber",
+      "neon-cyan" to "com.fluentmusic.app.icons.IconNeonCyan",
+    )
   }
 }

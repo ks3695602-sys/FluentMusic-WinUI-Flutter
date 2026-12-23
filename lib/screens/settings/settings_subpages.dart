@@ -27,9 +27,11 @@ import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/mornye_player/models/player_background_mode.dart';
+import 'package:musify/screens/settings/app_icon_page.dart';
 import 'package:musify/screens/settings/stream_diagnostics_page.dart';
-import 'package:musify/services/data_manager.dart';
+import 'package:musify/services/app_icon_service.dart';
 import 'package:musify/services/canvas/canvas_cache.dart';
+import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/lyrics/lyrics_settings.dart';
 import 'package:musify/services/settings_manager.dart';
@@ -387,6 +389,58 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               ),
             ],
           ),
+          if (AppIconService.isPlatformSupported) ...[
+            const SizedBox(height: 8),
+            GlassGroupedSection(
+              header: Text(
+                'APP ICON',
+                style: TextStyle(
+                  color: subtitleColor,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              surfaceStyle: GlassSurfaceStyle.solid,
+              children: [
+                ValueListenableBuilder<String>(
+                  valueListenable: appIconStyleSetting,
+                  builder: (context, styleId, _) {
+                    final style = AppIconStyle.resolve(styleId);
+                    return GlassListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          style.assetPath,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      title: Text(
+                        'Home screen icon',
+                        style: TextStyle(color: titleColor),
+                      ),
+                      subtitle: Text(
+                        '${style.name} · ${appIconStyles.length} styles',
+                        style: TextStyle(color: subtitleColor, fontSize: 12),
+                      ),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_forward,
+                        color: subtitleColor,
+                        size: 16,
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        CupertinoPageRoute<void>(
+                          builder: (_) => const AppIconPage(),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
 
           // 3. THEME & DISPLAY
