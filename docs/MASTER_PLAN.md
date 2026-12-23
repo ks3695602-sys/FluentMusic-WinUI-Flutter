@@ -29,12 +29,21 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `220aa79` Merge branch `feat/ios27-redesign` (not pushed) |
+| HEAD | `cc7b6b9` W8 home screen icon changer (on top of `b5babc1` Phase 1, `43ce21a` W6, `becca08` W7; **main not pushed**) |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
+| Feature branch | `feat/phase1-parity` pushed at `cc7b6b9`; CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
 | App version | `pubspec.yaml`: `1.5.7+21` |
 | Combined releases | `v1.5.7` latest stable (contains Android APK + Windows zip); `win-v0.5.0` is a Windows prerelease |
+
+### CI / verification log
+
+| Run | Commit | Scope | Result |
+|---|---|---|---|
+| `51392943619` | `06f77a6` | Phase 1 + CI GTK/X11 deps | passed (analyze + full tests) |
+| `51394829670` | `becca08` | W7 lrc.red + provider picker (incl. `test/lrc_red_provider_test.dart`) | passed |
+| `51398642920` | `cc7b6b9` | W8 icon changer | pending at last check |
 
 ## 3. User requirements (all must ship)
 
@@ -142,7 +151,7 @@ increase preload concurrency for next track; cache successful stream URLs
 headless WebView from hot path when a cached PO token exists; add timeout
 fallbacks; measure before/after with diagnostics page/logs.
 
-### W6 — Real Top Picks / Moods assets (Phase 2)
+### W6 — Real Top Picks / Moods assets (Phase 2) — DONE `43ce21a`
 Replace gradient/letter monogram placeholders in `lib/widgets/top_picks/` with
 real WinUI art from:
 - `C:\Rough\Antigravity\FluentMusic-Windows\src\FluentMusic\Assets\Cards\TopPicks\`
@@ -152,29 +161,59 @@ real WinUI art from:
 - `...\Assets\Cards\Moods\` (`energy.png`, `relax.png`, `feeling-blue.png`,
   `feel-good.png`, `focus.png`, `heartbreak.png`, `on-repeat.png`)
 - Reference mapping: `Helpers\FeaturedCards.cs`.
-Copy assets into Flutter `assets/` (declare in `pubspec.yaml`), keep real song
-picks interleaved, provide graceful fallback when a local asset is missing.
+Implementation: assets copied to `assets/images/top_picks/` and
+`assets/images/moods/` (declared in `pubspec.yaml`); `featured_cards.dart`
+holds the WinUI mapping; `editorial_top_pick_card.dart` renders real art with
+graceful fallback; `top_picks_section.dart` interleaves WinUI editorial cards
+with picked songs; `home_moods_section.dart` adds the Home "Find Your Mood"
+shelf; Explore uses the real mood art and taps open
+`showExploreMoodSheet` (`home_page.dart` wiring).
 
-### W7 — Lyrics: `lrc.red` + in-player provider changer (Phase 2)
+### W7 — Lyrics: `lrc.red` + in-player provider changer (Phase 2) — DONE `becca08`
 - Add provider `lrc_red` modeled on Windows
   `FluentMusic.Core\Lyrics\LyricsClient.cs`: Deezer search/track → ISRC →
   `https://lrc.red/s/{isrc}.ttml` then `.lrc`.
-- Default order: `[lrc_red, youlyplus, betterlyrics, lrclib]`; fetch providers
-  in parallel and rank results.
-- In-player provider changer: let user pick/override lyrics provider from the
-  player without leaving playback; persist preference; re-fetch/refresh.
-- Keep existing word-sync/time-offset features working.
+  - Implemented in `lib/services/lyrics/lrc_red_provider.dart`; Deezer
+    `api.deezer.com/search` → `/track/{id}` → ISRC.
+- Default order: `[lrc_red, youlyplus, betterlyrics, lrclib]` — `lrc.red` is
+  first in the enum/default order; existing installs are migrated once by
+  inserting it at the front. Provider fetching intentionally stays sequential
+  (no parallel/rank refactor) so existing sync/ordering behaviour is preserved.
+- In-player provider changer: "Lyrics source" submenu in the player overflow
+  menu (`player_overflow_menu.dart`) moves the chosen provider to the front,
+  enables it, persists the preference via `setPreferredLyricsProvider()`, and
+  calls `metadata.reloadLyrics()` to refresh in place.
+- Word-sync/time-offset features unchanged; `test/lrc_red_provider_test.dart`
+  adds 6 tests.
 
-### W8 — Android icon changer + 18 styles (Phase 2)
+### W8 — Android icon changer + 18 styles (Phase 2) — DONE `cc7b6b9`
 Mirror the 18 Windows icon style IDs:
 `clear-glass`, `dark-graphite`, `dark-round`, `default-dark`, `default-flat`,
 `default-liquid`, `liquid-glass-dark`, `liquid-glass-orb`, `monochrome`,
 `neon-amber`, `neon-cyan`, `neon-green`, `neon-purple`, `neon-red`,
 `tinted-amber`, `tinted-blue`, `tinted-green`, `tinted-purple`.
-Source art: `FluentMusic-Windows\src\FluentMusic\Assets\Icons\` and
-`C:\Rough\Antigravity\Fluentmusic icons\`. Implement Android dynamic launcher
-icon switching (activity-alias per style or equivalent) with picker UI in
-Settings, preview, persistence, and fallback to default.
+Source art: `FluentMusic-Windows\src\FluentMusic\Assets\Icons\` (read-only).
+Implementation:
+- `MainActivity` extends `AudioServiceActivity` and registers MethodChannel
+  `com.fluentmusic.app/app_icon` (`getIconStyle` / `setIconStyle`).
+- Manifest declares `MainActivity` plus 18 `activity-alias` launcher entries
+  (`com.fluentmusic.app.icons.Icon<Camel>`); default alias `default-liquid`
+  enabled, all others disabled. Switching enables the new alias first, then
+  disables the rest with `DONT_KILL_APP` so playback survives.
+- 18 adaptive icon XMLs (`mipmap-anydpi-v26/ic_launcher_<res>.xml`), 18
+  sampled backgrounds in `res/values/app_icon_colors.xml`, and 180 PNGs
+  (legacy 48/72/96/144/192 + foreground 108/162/216/324/432 in
+  mdpi..xxxhdpi). App icon/roundIcon default to `ic_launcher_default_liquid`.
+- Dart: `lib/services/app_icon_service.dart` (catalogue, channel wrapper,
+  Hive `settings.appIconStyle` persistence, platform sync);
+  `lib/screens/settings/app_icon_page.dart` (preview card + 3-col picker
+  grid); Android-only "APP ICON" section in `AppearanceSettingsPage`.
+- Preview PNGs bundled in `assets/images/app_icons/`.
+- Caveat: some launchers/surfaces (splash, notifications, recents) keep the
+  static application icon (`default-liquid`) or refresh after a moment.
+- `test/app_icon_service_test.dart` (13 tests) checks catalogue ↔ manifest ↔
+  Kotlin map ↔ resources and channel/persistence behaviour; passed in isolated
+  package locally, full suite gated by CI.
 
 ### W9 — Cross-device sync (Phase 3)
 Current state: Supabase configured only via `--dart-define` (release lacks
@@ -186,11 +225,20 @@ Windows backup; merge rules (union by id, local wins; settings last-write-wins
 with device timestamps); optional account remains non-blocking (guest works
 100%).
 
-### W10 — Premium calm UI pass (Phase 2)
+### W10 — Premium calm UI pass (Phase 2) — IN PROGRESS
 - Audit surfaces, spacing, typography, color, motion; remove leftover “vibecoded”
   gradients/cyan/purple or jokey copy; keep glass only on chrome.
 - Align defaults with plan: `ShowsVideos = true`; lyrics font size 28 with clamp
   14–32.
+  - Findings so far: Flutter has `musicVideoEnabled` ValueNotifier (Hive
+    `musicVideoEnabled`, default true), but no `ShowsVideos`-equivalent
+    Home/Search/nav gate found yet — mirror Windows `UpdateVideoSidebar`
+    (hide music-video shelf when off, stop video). Lyrics: Mornye uses a fixed
+    `_mornyeLyricFontSize = 34.0` in `player_lyrics.dart`; `ThemeSettings`
+    has an unused `lyricsTextScale` factor (0.8–1.4); `LyricsSettingsPage` has
+    no text-size control. Add explicit `lyricsFontSize` setting (default 28,
+    clamp 14–32, matching Windows `Settings.LyricsFontSize`) and apply it to
+    lyric rendering.
 - Polish Settings bento, Home shelves, Library, Search, player menu transitions.
 - Respect reduced-motion; keep press bounce subtle for calm feel.
 
@@ -216,8 +264,8 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 
 | Phase | Scope | Status |
 |---|---|---|
-| **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | In progress |
-| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Pending |
+| **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
+| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | In progress — W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9` done; W10 next, then W5 |
 | **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, remaining W12/W13 | Pending |
 
 ## 6. Acceptance criteria (global)
