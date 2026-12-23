@@ -28,6 +28,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/services/common_services.dart';
+import 'package:musify/services/lyrics/lyrics_font_size.dart';
 import 'package:musify/services/lyrics/lyrics_models.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/player_style.dart';
@@ -141,11 +142,7 @@ class _VinylRecord extends StatelessWidget {
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(
-            colors: [
-              Color(0xFF1D1D20),
-              Color(0xFF0C0C0D),
-              Color(0xFF000000),
-            ],
+            colors: [Color(0xFF1D1D20), Color(0xFF0C0C0D), Color(0xFF000000)],
             stops: [0.0, 0.68, 1.0],
           ),
         ),
@@ -198,7 +195,11 @@ class _VinylGroovePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
 
-    for (var radius = minRadius; radius < maxRadius; radius += maxRadius * 0.018) {
+    for (
+      var radius = minRadius;
+      radius < maxRadius;
+      radius += maxRadius * 0.018
+    ) {
       final t = (radius - minRadius) / (maxRadius - minRadius);
       groove.color = Colors.white.withValues(alpha: 0.025 + (t * 0.07));
       canvas.drawCircle(center, radius, groove);
@@ -418,33 +419,39 @@ class _LyricsViewWidgetState extends State<LyricsViewWidget> {
       builder: (context, lyrics) {
         if (lyrics == null || lyrics.isEmpty) return unavailable();
 
-        // Re-evaluated when the setting changes, so toggling it takes effect
+        // Re-evaluated when either setting changes, so toggling takes effect
         // without reloading the lyrics.
         return ValueListenableBuilder<bool>(
           valueListenable: syncedLyricsEnabled,
-          builder: (context, syncedEnabled, _) {
-            if (lyrics.isSynced && syncedEnabled) {
-              return SyncedLyricsView(
-                lyrics: lyrics,
-                showProvider: widget.showProvider,
-              );
-            }
+          builder: (context, syncedEnabled, _) =>
+              ValueListenableBuilder<double>(
+                valueListenable: lyricsFontSize,
+                builder: (context, size, _) {
+                  final fontSize = normalizeLyricsFontSize(size);
+                  if (lyrics.isSynced && syncedEnabled) {
+                    return SyncedLyricsView(
+                      lyrics: lyrics,
+                      showProvider: widget.showProvider,
+                      activeFontSize: fontSize,
+                    );
+                  }
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              physics: const BouncingScrollPhysics(),
-              child: Text(
-                formatPlainLyrics(lyrics),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: CupertinoColors.white.withValues(alpha: 0.88),
-                  height: 1.6,
-                ),
-                textAlign: TextAlign.center,
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    physics: const BouncingScrollPhysics(),
+                    child: Text(
+                      formatPlainLyrics(lyrics),
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        fontWeight: FontWeight.w500,
+                        color: CupertinoColors.white.withValues(alpha: 0.88),
+                        height: 1.6,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                },
               ),
-            );
-          },
         );
       },
     );

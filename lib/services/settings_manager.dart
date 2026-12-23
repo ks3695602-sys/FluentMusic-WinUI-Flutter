@@ -26,6 +26,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:musify/mornye_player/models/player_background_mode.dart';
 import 'package:musify/screens/playlist_page.dart';
 import 'package:musify/screens/user_songs_page.dart';
+import 'package:musify/services/lyrics/lyrics_font_size.dart';
 import 'package:musify/theme/glass_config_controller.dart';
 import 'package:musify/theme/player_style.dart';
 import 'package:musify/utilities/language_utils.dart';
@@ -83,6 +84,23 @@ final syncedLyricsEnabled = ValueNotifier<bool>(
 final lyricsOffsetMs = ValueNotifier<int>(
   Hive.box('settings').get('lyricsOffsetMs', defaultValue: 0) as int,
 );
+
+/// The size of a sung lyric line, in logical pixels, matching Windows
+/// `Settings.LyricsFontSize` (default 28, clamped 14–32).
+final lyricsFontSize = ValueNotifier<double>(
+  normalizeLyricsFontSize(
+    Hive.box('settings')
+        .get('lyricsFontSize', defaultValue: kDefaultLyricsFontSize),
+  ),
+);
+
+void setLyricsFontSize(num? value) {
+  final next = normalizeLyricsFontSize(value);
+  if (lyricsFontSize.value != next) lyricsFontSize.value = next;
+  if (Hive.isBoxOpen('settings')) {
+    Hive.box('settings').put('lyricsFontSize', next).ignore();
+  }
+}
 
 List<double> _readEqualizerGains() {
   final raw = Hive.box('settings')
@@ -578,6 +596,9 @@ void reloadSettingsFromStorage() {
   syncedLyricsEnabled.value = settings.get(
     'syncedLyricsEnabled',
     defaultValue: true,
+  );
+  lyricsFontSize.value = normalizeLyricsFontSize(
+    settings.get('lyricsFontSize', defaultValue: kDefaultLyricsFontSize),
   );
   equalizerEnabled.value = settings.get(
     'equalizerEnabled',

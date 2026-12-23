@@ -1,4 +1,4 @@
-﻿/*
+/*
  *     Copyright (C) 2026 Valeri Gokadze
  *
  *     Musify is free software: you can redistribute it and/or modify
@@ -72,7 +72,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final Future<List> _suggestedPlaylistsFuture;
-  late final Future<List> _musicVideosFuture;
+  Future<List>? _musicVideosFuture;
   late Future<List> _recommendedSongsFuture;
 
   @override
@@ -82,13 +82,8 @@ class _HomePageState extends State<HomePage> {
       playlistsNum: recommendedCubesNumber,
     );
     _recommendedSongsFuture = getRecommendedSongs();
-    final seedArtist = userRecentlyPlayed.value
-        .whereType<Map>()
-        .map((song) => song['artist']?.toString().trim() ?? '')
-        .firstWhere((artist) => artist.isNotEmpty, orElse: () => '');
-    _musicVideosFuture = fetchMusicVideos(
-      seedArtist.isEmpty ? 'music videos' : '$seedArtist music videos',
-    );
+    _loadHomeMusicVideos();
+    musicVideoEnabled.addListener(_onMusicVideoSettingChanged);
     externalRecommendations.addListener(_refreshRecommendedSongs);
     // Restore the cached account library immediately, then refresh it in the
     // background if the last sync is older than six hours.
@@ -97,8 +92,32 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    musicVideoEnabled.removeListener(_onMusicVideoSettingChanged);
     externalRecommendations.removeListener(_refreshRecommendedSongs);
     super.dispose();
+  }
+
+  String _homeMusicVideoQuery() {
+    final seedArtist = userRecentlyPlayed.value
+        .whereType<Map>()
+        .map((song) => song['artist']?.toString().trim() ?? '')
+        .firstWhere((artist) => artist.isNotEmpty, orElse: () => '');
+    return seedArtist.isEmpty ? 'music videos' : '$seedArtist music videos';
+  }
+
+  /// Fetches the video rail only while the listener has music videos on, so a
+  /// disabled setting costs no network request or quota.
+  void _loadHomeMusicVideos() {
+    if (!musicVideoEnabled.value) {
+      _musicVideosFuture = null;
+      return;
+    }
+    _musicVideosFuture ??= fetchMusicVideos(_homeMusicVideoQuery());
+  }
+
+  void _onMusicVideoSettingChanged() {
+    if (!mounted) return;
+    setState(_loadHomeMusicVideos);
   }
 
   void _refreshRecommendedSongs() {
@@ -563,165 +582,179 @@ class _HomePageState extends State<HomePage> {
         ? ((screenWidth - 2 * inset + 12) / 3.2 - 12).clamp(200.0, 320.0)
         : (screenWidth * 0.64).clamp(210.0, 300.0);
 
-    return AsyncLoader<List<dynamic>>(
-      future: _musicVideosFuture,
-      builder: (context, data) {
-        final videos = data.whereType<Map>().take(12).toList();
-        if (videos.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _HomeSectionHeading(title: 'Music Videos', inset: inset),
-            SizedBox(
-              height: width * 9 / 16 + 70,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(inset, 2, inset, 0),
-                clipBehavior: Clip.none,
-                itemCount: videos.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final video = videos[index];
-                  final title = (video['title'] ?? '').toString().trim();
-                  final artist = (video['artist'] ?? video['videoAuthor'] ?? '')
-                      .toString()
-                      .trim();
-                  final thumbnail =
-                      [
-                            video['image'],
-                            video['highResImage'],
-                            video['lowResImage'],
-                          ]
-                          .map((value) => value?.toString() ?? '')
-                          .firstWhere(
-                            (value) => value.isNotEmpty,
-                            orElse: () => '',
-                          );
-                  final duration = video['duration'];
-                  return SizedBox(
-                    width: width,
-                    child: SongGlassMenu(
-                      song: video,
-                      showLike: false,
-                      showOffline: false,
-                      showConvertToVideo: false,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _playMusicVideos(videos, index),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: SizedBox(
-                                width: width,
-                                height: width * 9 / 16,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    if (thumbnail.isNotEmpty)
-                                      CachedNetworkImage(
-                                        imageUrl: thumbnail,
-                                        fit: BoxFit.cover,
-                                        placeholder: (_, __) =>
-                                            const ColoredBox(
-                                              color: Color(0xFF1C1C1E),
-                                            ),
-                                        errorWidget: (_, __, ___) =>
-                                            const ColoredBox(
-                                              color: Color(0xFF1C1C1E),
-                                              child: Icon(
-                                                FluentIcons.video_24_regular,
-                                                color:
-                                                    CupertinoColors.systemGrey,
-                                              ),
-                                            ),
-                                      )
-                                    else
-                                      const ColoredBox(
-                                        color: Color(0xFF1C1C1E),
-                                        child: Icon(
-                                          FluentIcons.video_24_regular,
-                                          color: CupertinoColors.systemGrey,
-                                        ),
-                                      ),
-                                    if (duration is int && duration > 0)
-                                      Positioned(
-                                        right: 6,
-                                        bottom: 6,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .shadow
-                                                .withValues(alpha: 0.72),
-                                            borderRadius: BorderRadius.circular(
-                                              5,
+    return ValueListenableBuilder<bool>(
+      valueListenable: musicVideoEnabled,
+      builder: (context, videosEnabled, _) {
+        final future = _musicVideosFuture;
+        if (!videosEnabled || future == null) {
+          return const SizedBox.shrink();
+        }
+        return AsyncLoader<List<dynamic>>(
+          future: future,
+          builder: (context, data) {
+            final videos = data.whereType<Map>().take(12).toList();
+            if (videos.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _HomeSectionHeading(title: 'Music Videos', inset: inset),
+                SizedBox(
+                  height: width * 9 / 16 + 70,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(inset, 2, inset, 0),
+                    clipBehavior: Clip.none,
+                    itemCount: videos.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final video = videos[index];
+                      final title = (video['title'] ?? '').toString().trim();
+                      final artist =
+                          (video['artist'] ?? video['videoAuthor'] ?? '')
+                              .toString()
+                              .trim();
+                      final thumbnail =
+                          [
+                                video['image'],
+                                video['highResImage'],
+                                video['lowResImage'],
+                              ]
+                              .map((value) => value?.toString() ?? '')
+                              .firstWhere(
+                                (value) => value.isNotEmpty,
+                                orElse: () => '',
+                              );
+                      final duration = video['duration'];
+                      return SizedBox(
+                        width: width,
+                        child: SongGlassMenu(
+                          song: video,
+                          showLike: false,
+                          showOffline: false,
+                          showConvertToVideo: false,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _playMusicVideos(videos, index),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: SizedBox(
+                                    width: width,
+                                    height: width * 9 / 16,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        if (thumbnail.isNotEmpty)
+                                          CachedNetworkImage(
+                                            imageUrl: thumbnail,
+                                            fit: BoxFit.cover,
+                                            placeholder: (_, __) =>
+                                                const ColoredBox(
+                                                  color: Color(0xFF1C1C1E),
+                                                ),
+                                            errorWidget: (_, __, ___) =>
+                                                const ColoredBox(
+                                                  color: Color(0xFF1C1C1E),
+                                                  child: Icon(
+                                                    FluentIcons
+                                                        .video_24_regular,
+                                                    color: CupertinoColors
+                                                        .systemGrey,
+                                                  ),
+                                                ),
+                                          )
+                                        else
+                                          const ColoredBox(
+                                            color: Color(0xFF1C1C1E),
+                                            child: Icon(
+                                              FluentIcons.video_24_regular,
+                                              color: CupertinoColors.systemGrey,
                                             ),
                                           ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            child: Text(
-                                              formatDuration(duration),
-                                              style: TextStyle(
+                                        if (duration is int && duration > 0)
+                                          Positioned(
+                                            right: 6,
+                                            bottom: 6,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
                                                 color: Theme.of(context)
                                                     .colorScheme
-                                                    .onSurface,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
+                                                    .shadow
+                                                    .withValues(alpha: 0.72),
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2,
+                                                    ),
+                                                child: Text(
+                                                  formatDuration(duration),
+                                                  style: TextStyle(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
+                                        Center(
+                                          child: Icon(
+                                            FluentIcons.play_circle_24_filled,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.92),
+                                            size: 34,
+                                          ),
                                         ),
-                                      ),
-                                    Center(
-                                      child: Icon(
-                                        FluentIcons.play_circle_24_filled,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withValues(alpha: 0.92),
-                                        size: 34,
-                                      ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.2,
+                                    color: titleColor,
+                                  ),
+                                ),
+                                if (artist.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: subColor,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                height: 1.2,
-                                color: titleColor,
-                              ),
-                            ),
-                            if (artist.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: subColor),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
     );

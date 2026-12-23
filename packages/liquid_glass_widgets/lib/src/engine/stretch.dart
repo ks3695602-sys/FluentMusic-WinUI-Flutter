@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'glass_drag_builder.dart';
 import '../renderer/liquid_glass_self_scale_scope.dart';
+import '../../widgets/shared/glass_accessibility_scope.dart';
 import '../../utils/glass_spring.dart';
 
 /// Configuration for the anchor stretch effect on interactive glass widgets.
@@ -252,11 +253,16 @@ class LiquidStretch extends StatelessWidget {
     // lightweight_liquid_glass.dart.  Always returning `GlassDragBuilder`
     // keeps the tree structure stable throughout the animation.
 
+    final reduceMotion = GlassAccessibilityData.of(context).reduceMotion;
+
     return GlassDragBuilder(
       behavior: hitTestBehavior,
       suppressInteractionOnChildren: suppressInteractionOnChildren,
       builder: (context, value, child) {
-        final pressed = value != null;
+        // Reduce Motion: keep this exact widget tree (see note above) but
+        // hold every spring at rest, so presses and drags produce no motion.
+        final dragValue = reduceMotion ? null : value;
+        final pressed = dragValue != null;
         // With pressGrowth the spring drives a 0→1 progress and the render
         // object sizes the scale; otherwise it drives the scale itself.
         final pressTarget = pressGrowth != null
@@ -290,8 +296,8 @@ class LiquidStretch extends StatelessWidget {
                       )));
         return OffsetSpringBuilder(
           value: () {
-            if (value == null) return Offset.zero;
-            Offset o = value.withResistance(resistance);
+            if (dragValue == null) return Offset.zero;
+            Offset o = dragValue.withResistance(resistance);
             if (axis == Axis.horizontal) {
               o = Offset(o.dx, 0);
             } else if (axis == Axis.vertical) {
@@ -316,7 +322,7 @@ class LiquidStretch extends StatelessWidget {
             );
             return o;
           }(),
-          spring: value == null
+          spring: dragValue == null
               ? (releaseSpring ??
                   GlassSpring.bouncy(
                     extraBounce: anchorStretchSettings.bounciness,
@@ -335,8 +341,9 @@ class LiquidStretch extends StatelessWidget {
             builder: (context, press, child) {
               final growth = pressGrowth;
               final stretched = RawLiquidStretch(
-                stretchPixels: offset * stretch,
-                pressGrowthPixels: growth == null ? 0.0 : press * growth,
+                stretchPixels: reduceMotion ? Offset.zero : offset * stretch,
+                pressGrowthPixels:
+                    growth == null || reduceMotion ? 0.0 : press * growth,
                 axis: axis,
                 anchorStretch: anchorStretch,
                 anchorStretchIntensity: anchorStretchSettings.intensity,
@@ -360,7 +367,7 @@ class LiquidStretch extends StatelessWidget {
                     ? Transform.scale(
                         // Avoid exact 1.0 to prevent RenderTransform layer
                         // drops on resting
-                        scale: press == 1.0 ? 1.00001 : press,
+                        scale: reduceMotion || press == 1.0 ? 1.00001 : press,
                         child: stretched,
                       )
                     : stretched,

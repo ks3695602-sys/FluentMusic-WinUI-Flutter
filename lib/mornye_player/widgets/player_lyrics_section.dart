@@ -17,7 +17,8 @@ import 'package:musify/mornye_player/widgets/expressive_button.dart';
 import 'package:musify/mornye_player/widgets/lyrics_editor_sheet.dart';
 import 'package:musify/mornye_player/widgets/lyrics_options_activity.dart';
 import 'package:musify/mornye_player/widgets/player_lyrics.dart';
-import 'package:musify/mornye_player/widgets/lyrics_text_scale.dart';
+import 'package:musify/services/lyrics/lyrics_font_size.dart';
+import 'package:musify/services/settings_manager.dart' show lyricsFontSize;
 
 /// The directions of plain lyrics' lines, worked out once for each lyrics.
 final _plainLyricDirections =
@@ -140,9 +141,8 @@ class PlayerLyricsSection extends ConsumerWidget {
           metadata.onlineSearchMissed
               ? context.l10n.nowPlayingNoLyricsOnline
               : context.l10n.nowPlayingNoLyrics,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
         if (metadata.canSearchOnline) ...[
           const SizedBox(height: 16),
@@ -218,8 +218,10 @@ class PlayerLyricsSection extends ConsumerWidget {
                     HapticFeedback.mediumImpact();
                     onShareLyrics!(null);
                   },
-            child: LyricsTextScale(
-              child: _plainLyrics(context, visibility, lyrics),
+            child: ValueListenableBuilder<double>(
+              valueListenable: lyricsFontSize,
+              builder: (context, size, _) =>
+                  _plainLyrics(context, visibility, lyrics, size),
             ),
           ),
           ?_lyricsCredits(),
@@ -246,8 +248,10 @@ class PlayerLyricsSection extends ConsumerWidget {
     BuildContext context,
     (bool, bool) visibility,
     ParsedLyrics lyrics,
+    double size,
   ) {
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontSize: normalizeLyricsFontSize(size),
       height: 1.6,
       color: colorScheme.onSurface,
     );
@@ -288,10 +292,8 @@ class PlayerLyricsSection extends ConsumerWidget {
         ],
       );
     }
-    final supplementStyle = Theme.of(context).textTheme.bodyLarge?.copyWith(
-      height: 1.4,
-      color: colorScheme.onSurfaceVariant,
-    );
+    final supplementStyle = Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(height: 1.4, color: colorScheme.onSurfaceVariant);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

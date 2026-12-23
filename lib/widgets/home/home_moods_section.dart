@@ -52,7 +52,7 @@ class HomeMoodsSection extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                'One tap for the right vibe',
+                'A mix for every moment',
                 style: TextStyle(
                   color: subtitleColor,
                   fontSize: 12.5,

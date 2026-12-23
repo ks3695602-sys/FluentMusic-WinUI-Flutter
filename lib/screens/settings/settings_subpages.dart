@@ -33,6 +33,7 @@ import 'package:musify/services/app_icon_service.dart';
 import 'package:musify/services/canvas/canvas_cache.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
+import 'package:musify/services/lyrics/lyrics_font_size.dart';
 import 'package:musify/services/lyrics/lyrics_settings.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/app_themes.dart';
@@ -40,6 +41,7 @@ import 'package:musify/theme/player_style.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/language_utils.dart';
 import 'package:musify/widgets/glass/glass_lab_page.dart';
+import 'package:musify/widgets/glass/glass_sheet_style.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/now_playing/player_style_sheet.dart';
 
@@ -1130,7 +1132,8 @@ class _CanvasSettingsPageState extends State<CanvasSettingsPage> {
                   ),
                   subtitle: Text(
                     Platform.isAndroid
-                        ? "Play the song's video, silent, in step with the audio"
+                        ? 'Show music videos on Home and in Search, and play '
+                              'the video silently in step with the audio'
                         : 'Available on Android',
                     style: TextStyle(color: subtitleColor, fontSize: 12),
                   ),
@@ -1299,6 +1302,70 @@ class LyricsSettingsPage extends StatelessWidget {
           GlassGroupedSection(
             surfaceStyle: GlassSurfaceStyle.solid,
             header: Text(
+              'LYRICS DISPLAY',
+              style: TextStyle(
+                color: subtitleColor,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            children: [
+              ValueListenableBuilder<double>(
+                valueListenable: lyricsFontSize,
+                builder: (_, size, __) {
+                  final current = normalizeLyricsFontSize(size);
+                  return GlassListTile(
+                    leading: const Icon(
+                      CupertinoIcons.textformat,
+                      color: Color(0xFFFF375F),
+                    ),
+                    title: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Text size', style: TextStyle(color: titleColor)),
+                        Text(
+                          '${current.round()}',
+                          style: TextStyle(
+                            color: subtitleColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Size of the sung lines; backing vocals follow at 70%.',
+                            style: TextStyle(
+                              color: subtitleColor,
+                              fontSize: 12,
+                            ),
+                          ),
+                          GlassSlider(
+                            value: current,
+                            min: kMinLyricsFontSize,
+                            max: kMaxLyricsFontSize,
+                            divisions: (kMaxLyricsFontSize - kMinLyricsFontSize)
+                                .round(),
+                            label: '${current.round()}',
+                            onChanged: setLyricsFontSize,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          GlassGroupedSection(
+            surfaceStyle: GlassSurfaceStyle.solid,
+            header: Text(
               'APPLE MUSIC KARAOKE SYNC',
               style: TextStyle(
                 color: subtitleColor,
@@ -1459,8 +1526,127 @@ class LyricsSettingsPage extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // 7. CONTENT & REGION SUBPAGE
 // ---------------------------------------------------------------------------
-class ContentSettingsPage extends StatelessWidget {
+class ContentSettingsPage extends StatefulWidget {
   const ContentSettingsPage({super.key});
+
+  @override
+  State<ContentSettingsPage> createState() => _ContentSettingsPageState();
+}
+
+class _ContentSettingsPageState extends State<ContentSettingsPage> {
+  Future<void> _chooseLanguage() async {
+    final currentCode = languageSetting.languageCode;
+    final selected = await GlassModalSheet.show<String>(
+      context: context,
+      settings: glassSheetSettings(context),
+      builder: (sheetContext) {
+        final brightness = GlassTheme.brightnessOf(sheetContext);
+        final labelColor = glassSheetLabelColor(
+          sheetContext,
+          brightness: brightness,
+        );
+        final subtitleColor = glassSheetSubtitleColor(
+          sheetContext,
+          brightness: brightness,
+        );
+        final accent = Theme.of(sheetContext).colorScheme.primary;
+        final codes = appLanguages.toList()
+          ..sort(
+            (a, b) => getLanguageDisplayName(
+              sheetContext,
+              a,
+            ).compareTo(getLanguageDisplayName(sheetContext, b)),
+          );
+
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'App Language',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: labelColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose the language FluentMusic uses for menus and labels.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    color: subtitleColor,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 24),
+                    itemCount: codes.length,
+                    itemBuilder: (context, index) {
+                      final code = codes[index];
+                      final isSelected = code == currentCode;
+                      return CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: () => Navigator.of(sheetContext).pop(code),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  getLanguageDisplayName(sheetContext, code),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: labelColor,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(
+                                  CupertinoIcons.check_mark_circled_solid,
+                                  color: accent,
+                                  size: 22,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted ||
+        selected == null ||
+        selected == languageSetting.languageCode) {
+      return;
+    }
+    await addOrUpdateData<String>('settings', 'languageCode', selected);
+    await Musify.updateAppState(
+      context,
+      newLocale: getLocaleFromLanguageCode(selected),
+    );
+    if (!mounted) return;
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1504,13 +1690,12 @@ class ContentSettingsPage extends StatelessWidget {
                   style: TextStyle(color: titleColor),
                 ),
                 subtitle: Text(
-                  languageSetting.languageCode.toUpperCase(),
+                  '${getLanguageDisplayName(context, languageSetting.languageCode)}'
+                  ' · ${languageSetting.languageCode.toUpperCase()}',
                   style: TextStyle(color: subtitleColor, fontSize: 12),
                 ),
                 trailing: GlassListTile.chevron,
-                onTap: () {
-                  showToast(context, 'Language selector opened');
-                },
+                onTap: _chooseLanguage,
               ),
             ],
           ),

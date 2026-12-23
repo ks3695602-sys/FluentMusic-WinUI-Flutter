@@ -371,6 +371,17 @@ class _SpringBuilderState extends State<SpringBuilder>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce Motion can be switched on while a spring is mid-flight; snap so
+    // no motion continues after the setting turns on.
+    if (GlassAccessibilityData.of(context).reduceMotion &&
+        (_ctrl.value != widget.value || _ctrl.velocity != 0.0)) {
+      _ctrl.setValue(widget.value);
+    }
+  }
+
+  @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
@@ -577,7 +588,23 @@ class _OffsetSpringBuilderState extends State<OffsetSpringBuilder>
       _ctrl.spring = widget.spring;
     }
     if (widget.value != oldWidget.value) {
-      _ctrl.animateTo(widget.value);
+      // IP1: When Reduce Motion is active, snap instantly instead of animating.
+      if (GlassAccessibilityData.of(context).reduceMotion) {
+        _ctrl.value = widget.value;
+      } else {
+        _ctrl.animateTo(widget.value);
+      }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce Motion can be switched on while a spring is mid-flight; snap so
+    // no motion continues after the setting turns on.
+    if (GlassAccessibilityData.of(context).reduceMotion &&
+        (_ctrl.value != widget.value || _ctrl.velocity != Offset.zero)) {
+      _ctrl.value = widget.value;
     }
   }
 

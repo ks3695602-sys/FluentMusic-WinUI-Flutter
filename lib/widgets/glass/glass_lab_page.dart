@@ -91,7 +91,7 @@ class GlassLabPage extends StatelessWidget {
                     : null,
                 onTap: () {
                   controller.applyClearGlass();
-                  showToast(context, 'Clear Glass applied 💧');
+                  showToast(context, 'Clear Glass applied');
                 },
               ),
               GlassListTile(
@@ -118,7 +118,7 @@ class GlassLabPage extends StatelessWidget {
                     : null,
                 onTap: () {
                   controller.applyBalancedGlass();
-                  showToast(context, 'Balanced Glass applied ✨');
+                  showToast(context, 'Balanced Glass applied');
                 },
               ),
               GlassListTile(
@@ -145,7 +145,7 @@ class GlassLabPage extends StatelessWidget {
                     : null,
                 onTap: () {
                   controller.applyFrostedGlass();
-                  showToast(context, 'Frosted Glass applied ☁️');
+                  showToast(context, 'Frosted Glass applied');
                 },
               ),
             ],
@@ -471,14 +471,15 @@ class GlassLabPage extends StatelessWidget {
             children: [
               Builder(
                 builder: (tileContext) {
-                  final tier = GlassAdaptiveScopeData.maybeOf(tileContext)
+                  final tier =
+                      GlassAdaptiveScopeData.maybeOf(tileContext)
                           ?.effectiveQuality ??
                       GlassQuality.premium;
                   final tierName = tier == GlassQuality.premium
                       ? 'Premium'
                       : (tier == GlassQuality.standard
-                          ? 'Standard'
-                          : 'Minimal');
+                            ? 'Standard'
+                            : 'Minimal');
                   final hasShader = ui.ImageFilter.isShaderFilterSupported;
 
                   return GlassListTile(
@@ -659,8 +660,7 @@ class GlassLabPage extends StatelessWidget {
                 selectedIndex: 0,
                 onSegmentSelected: (_) {},
                 height: 52,
-                borderRadius:
-                    config.barRadius ?? GlassDefaults.capsuleRadius,
+                borderRadius: config.barRadius ?? GlassDefaults.capsuleRadius,
                 indicatorBorderRadius: config.indicatorRadius,
                 indicatorPinchStrength: config.pinchStrength,
                 indicatorExpansion: EdgeInsets.symmetric(
@@ -763,11 +763,7 @@ class GlassLabPage extends StatelessWidget {
               ),
             ),
           const SizedBox(width: 6),
-          Icon(
-            CupertinoIcons.chevron_forward,
-            size: 15,
-            color: subtitleColor,
-          ),
+          Icon(CupertinoIcons.chevron_forward, size: 15, color: subtitleColor),
         ],
       ),
       onTap: onTap,
@@ -955,7 +951,7 @@ class GlassLabPage extends StatelessWidget {
     final imported = controller.importJson(text);
     showToast(
       context,
-      imported ? 'Glass config imported ✨' : 'That clipboard is not glass JSON',
+      imported ? 'Glass config imported' : 'That clipboard is not glass JSON',
     );
   }
 }

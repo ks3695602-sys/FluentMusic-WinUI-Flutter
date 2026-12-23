@@ -36,11 +36,14 @@ import 'package:musify/mornye_player/widgets/lyric_gap_indicator.dart';
 import 'package:musify/mornye_player/widgets/mornye_player_slider.dart';
 import 'package:musify/mornye_player/widgets/lyrics_text_scale.dart';
 import 'package:musify/mornye_player/widgets/tv_navigation.dart';
+import 'package:musify/services/lyrics/lyrics_font_size.dart';
 
 part 'player_lyrics_line_style.dart';
 part 'player_lyrics_word_sweep.dart';
 
-const _mornyeLyricFontSize = 34.0;
+/// Baseline for the Mornye lyric renderer. [LyricsTextScale] scales this by
+/// the listener's lyric size divided by [kDefaultLyricsFontSize] (28).
+const _mornyeLyricFontSize = kDefaultLyricsFontSize;
 
 /// Material lyric sizes on desktop, where the lyrics panel is far wider than
 /// a phone. Null keeps the text theme's size (phones and tablets).

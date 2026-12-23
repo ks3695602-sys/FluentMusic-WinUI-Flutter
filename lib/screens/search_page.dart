@@ -136,6 +136,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
+    musicVideoEnabled.addListener(_onMusicVideosSettingChanged);
     InlineSearchBridge.request.addListener(_handleInlineSearch);
     InlineSearchBridge.clearRequest.addListener(_handleInlineClear);
     // Consume a query that was typed in the bar while this branch was cold.
@@ -148,6 +149,48 @@ class _SearchPageState extends State<SearchPage> {
       }
       if (InlineSearchBridge.takeClearRequest()) _resetToExplore();
     });
+  }
+
+  void _onMusicVideosSettingChanged() {
+    if (!mounted) return;
+    if (musicVideoEnabled.value) {
+      setState(() {});
+      if (!_isExploring && _query.trim().isNotEmpty) {
+        unawaited(_refreshVideosForCurrentQuery());
+      }
+      return;
+    }
+    setState(() {
+      _videosSearchResult = [];
+      if (_selectedTab == _SearchTab.videos) {
+        _selectedTab = _SearchTab.music;
+      }
+      _clearVideoSearchResults();
+    });
+  }
+
+  /// Re-fetches the music-tab video results after the listener turns music
+  /// videos back on, so the Videos pane is not left empty.
+  Future<void> _refreshVideosForCurrentQuery() async {
+    if (!musicVideoEnabled.value) return;
+    final query = _query.trim();
+    if (query.isEmpty) return;
+    final requestId = _latestSearchRequest;
+    try {
+      final videos = await fetchMusicVideos(query);
+      if (!mounted ||
+          !musicVideoEnabled.value ||
+          requestId != _latestSearchRequest) {
+        return;
+      }
+      setState(() => _videosSearchResult = videos);
+    } catch (e, stackTrace) {
+      logger.log(
+        'Error while searching online videos',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   void _handleInlineSearch() {
@@ -202,6 +245,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   void dispose() {
+    musicVideoEnabled.removeListener(_onMusicVideosSettingChanged);
     InlineSearchBridge.request.removeListener(_handleInlineSearch);
     InlineSearchBridge.clearRequest.removeListener(_handleInlineClear);
     _fetchingSongs.dispose();
@@ -290,9 +334,15 @@ class _SearchPageState extends State<SearchPage> {
       }
 
       Future<void> publishVideos() async {
+        // The listener switched music videos off: no request, no results.
+        if (!musicVideoEnabled.value) return;
         try {
           final videos = await fetchMusicVideos(query);
-          if (!mounted || requestId != _latestSearchRequest) return;
+          if (!mounted ||
+              requestId != _latestSearchRequest ||
+              !musicVideoEnabled.value) {
+            return;
+          }
           setState(() => _videosSearchResult = videos);
         } catch (e, stackTrace) {
           logger.log(
@@ -446,19 +496,28 @@ class _SearchPageState extends State<SearchPage> {
             const SizedBox(height: 14),
             ValueListenableBuilder<String>(
               valueListenable: liquidGlassQualitySetting,
-              builder: (context, qualityName, _) => GlassSegmentedControl(
-                segments: [
-                  for (final tab in _SearchTab.values)
-                    GlassSegment(label: tab.label, id: tab.name),
-                ],
-                selectedIndex: _selectedTab.index,
-                onSegmentSelected: (index) =>
-                    _selectTab(_SearchTab.values[index]),
-                height: 40,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                useOwnLayer: true,
-                quality: parseGlassQuality(qualityName),
-              ),
+              builder: (context, qualityName, _) =>
+                  ValueListenableBuilder<bool>(
+                    valueListenable: musicVideoEnabled,
+                    builder: (context, videosEnabled, _) {
+                      final tabs = videosEnabled
+                          ? _SearchTab.values
+                          : const [_SearchTab.music, _SearchTab.lyrics];
+                      final selectedIndex = tabs.indexOf(_selectedTab);
+                      return GlassSegmentedControl(
+                        segments: [
+                          for (final tab in tabs)
+                            GlassSegment(label: tab.label, id: tab.name),
+                        ],
+                        selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+                        onSegmentSelected: (index) => _selectTab(tabs[index]),
+                        height: 40,
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                        useOwnLayer: true,
+                        quality: parseGlassQuality(qualityName),
+                      );
+                    },
+                  ),
             ),
             if (_selectedTab == _SearchTab.videos) ...[
               const SizedBox(height: 12),
@@ -549,6 +608,7 @@ class _SearchPageState extends State<SearchPage> {
 
   /// Switches pane without clearing any pane's query or results.
   void _selectTab(_SearchTab tab) {
+    if (tab == _SearchTab.videos && !musicVideoEnabled.value) return;
     if (tab == _selectedTab) return;
     setState(() => _selectedTab = tab);
 
@@ -888,6 +948,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<void> _submitVideoSearch(String rawQuery) async {
+    if (!musicVideoEnabled.value) return;
     final query = rawQuery.trim();
     if (query.isEmpty) {
       _clearVideoSearch();
@@ -937,7 +998,8 @@ class _SearchPageState extends State<SearchPage> {
 
     final showArtists = _selectedTab == _SearchTab.music;
     final showSongs = _selectedTab == _SearchTab.music;
-    final showVideos = _selectedTab == _SearchTab.videos;
+    final showVideos =
+        _selectedTab == _SearchTab.videos && musicVideoEnabled.value;
     final showPlaylists = _selectedTab == _SearchTab.music;
     final showRadio = _selectedTab == _SearchTab.music;
     final videoResults = _selectedTab == _SearchTab.videos
