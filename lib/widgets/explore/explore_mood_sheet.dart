@@ -37,6 +37,7 @@ class ExploreMood {
     required this.subtitle,
     required this.icon,
     required this.colors,
+    this.imageAsset,
   });
 
   final String label;
@@ -44,50 +45,68 @@ class ExploreMood {
   final String subtitle;
   final IconData icon;
   final List<Color> colors;
+
+  /// Real WinUI mood artwork; falls back to the gradient + icon when missing.
+  final String? imageAsset;
 }
 
+/// The same seven moods and artwork as the Windows app (`MoodChips.All`).
 const exploreMoods = <ExploreMood>[
   ExploreMood(
-    label: 'Chill',
-    query: 'chill acoustic songs',
-    subtitle: 'Slow down with soft acoustics',
-    icon: CupertinoIcons.moon_stars_fill,
-    colors: [Color(0xFF1C1C1E), Color(0xFF2C2C2E)],
-  ),
-  ExploreMood(
-    label: 'Focus',
-    query: 'focus instrumental music',
-    subtitle: 'Instrumentals that stay out of the way',
-    icon: FluentIcons.headphones_20_filled,
-    colors: [Color(0xFF30B0C7), Color(0xFF34C759)],
-  ),
-  ExploreMood(
     label: 'Energy',
-    query: 'high energy workout songs',
+    query: 'high energy party songs',
     subtitle: 'A little extra voltage',
     icon: CupertinoIcons.bolt_fill,
     colors: [Color(0xFFFF9500), Color(0xFFFF2D55)],
+    imageAsset: 'assets/images/moods/energy.png',
   ),
   ExploreMood(
-    label: 'Late Night',
-    query: 'late night drive songs',
-    subtitle: 'Headlights, empty roads, good speakers',
-    icon: CupertinoIcons.moon_fill,
-    colors: [Color(0xFF5856D6), Color(0xFF1C1C1E)],
+    label: 'Relax',
+    query: 'calm relaxing songs',
+    subtitle: 'Slow down and breathe out',
+    icon: CupertinoIcons.moon_stars_fill,
+    colors: [Color(0xFF1C1C1E), Color(0xFF2C2C2E)],
+    imageAsset: 'assets/images/moods/relax.png',
   ),
   ExploreMood(
-    label: 'Romance',
-    query: 'romantic love songs',
-    subtitle: 'For the soft-hearted playlist',
+    label: 'Feeling Blue',
+    query: 'sad emotional songs',
+    subtitle: 'For the quiet, grey days',
+    icon: CupertinoIcons.cloud_fill,
+    colors: [Color(0xFF3A4C7A), Color(0xFF7A8FB8)],
+    imageAsset: 'assets/images/moods/feeling-blue.png',
+  ),
+  ExploreMood(
+    label: 'Feel Good',
+    query: 'happy feel good songs',
+    subtitle: 'Sunshine in your headphones',
+    icon: CupertinoIcons.sun_max_fill,
+    colors: [Color(0xFFFFB300), Color(0xFFFF6F00)],
+    imageAsset: 'assets/images/moods/feel-good.png',
+  ),
+  ExploreMood(
+    label: 'Focus',
+    query: 'focus instrumental study music',
+    subtitle: 'Instrumentals that stay out of the way',
+    icon: FluentIcons.headphones_20_filled,
+    colors: [Color(0xFF30B0C7), Color(0xFF34C759)],
+    imageAsset: 'assets/images/moods/focus.png',
+  ),
+  ExploreMood(
+    label: 'Heartbreak',
+    query: 'heartbreak breakup songs',
+    subtitle: 'When the song says it for you',
     icon: CupertinoIcons.heart_fill,
-    colors: [Color(0xFFFF375F), Color(0xFFFF6482)],
+    colors: [Color(0xFFB3264A), Color(0xFFEA6A8B)],
+    imageAsset: 'assets/images/moods/heartbreak.png',
   ),
   ExploreMood(
-    label: 'Throwback',
-    query: 'throwback hits',
-    subtitle: 'Songs you forgot you knew every word to',
-    icon: CupertinoIcons.clock_fill,
-    colors: [Color(0xFFFFCC00), Color(0xFFFF9500)],
+    label: 'On Repeat',
+    query: 'most played hit songs',
+    subtitle: 'The ones you never skip',
+    icon: CupertinoIcons.repeat,
+    colors: [Color(0xFF5856D6), Color(0xFF1C1C1E)],
+    imageAsset: 'assets/images/moods/on-repeat.png',
   ),
 ];
 
@@ -119,18 +138,43 @@ Future<void> showExploreMoodSheet(BuildContext context, ExploreMood mood) {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(15),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: mood.colors,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: mood.imageAsset != null
+                          ? Image.asset(
+                              mood.imageAsset!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: mood.colors,
+                                  ),
+                                ),
+                                child: Icon(
+                                  mood.icon,
+                                  color: CupertinoColors.white,
+                                ),
+                              ),
+                            )
+                          : DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: mood.colors,
+                                ),
+                              ),
+                              child: Icon(
+                                mood.icon,
+                                color: CupertinoColors.white,
+                              ),
+                            ),
                     ),
-                    child: Icon(mood.icon, color: CupertinoColors.white),
                   ),
                   const SizedBox(width: 13),
                   Expanded(
@@ -151,10 +195,7 @@ Future<void> showExploreMoodSheet(BuildContext context, ExploreMood mood) {
                           mood.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: subtitleColor,
-                          ),
+                          style: TextStyle(fontSize: 13, color: subtitleColor),
                         ),
                       ],
                     ),

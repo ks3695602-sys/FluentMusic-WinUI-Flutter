@@ -36,6 +36,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/playlists_manager.dart';
+import 'package:musify/services/router_service.dart';
 import 'package:musify/services/search_bridge.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/services/ytmusic_library_store.dart';
@@ -43,12 +44,13 @@ import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/formatter.dart';
 import 'package:musify/utilities/listening_stats_utils.dart';
-import 'package:musify/services/router_service.dart';
 import 'package:musify/widgets/announcement_box.dart';
 import 'package:musify/widgets/chrome/fluent_page_header.dart';
+import 'package:musify/widgets/explore/explore_mood_sheet.dart';
 import 'package:musify/widgets/home/home_artists_rail.dart';
 import 'package:musify/widgets/home/home_genres.dart';
 import 'package:musify/widgets/home/home_hero.dart';
+import 'package:musify/widgets/home/home_moods_section.dart';
 import 'package:musify/widgets/home/home_quick_picks.dart';
 import 'package:musify/widgets/home/home_ytmusic_shelves.dart';
 import 'package:musify/widgets/listening_recap_card.dart';
@@ -58,6 +60,7 @@ import 'package:musify/widgets/playlist_cube.dart';
 import 'package:musify/widgets/recommended_songs_section.dart';
 import 'package:musify/widgets/section_header.dart';
 import 'package:musify/widgets/song_glass_menu.dart';
+import 'package:musify/widgets/top_picks/featured_cards.dart';
 import 'package:musify/widgets/top_picks/top_picks_section.dart';
 
 class HomePage extends StatefulWidget {
@@ -199,6 +202,7 @@ class _HomePageState extends State<HomePage> {
             // Every Home shelf is permanent; there is no More/Less toggle.
             SliverToBoxAdapter(child: _buildQuickPicksSection()),
             SliverToBoxAdapter(child: _buildRecentlyPlayedSection()),
+            SliverToBoxAdapter(child: _buildMoodsSection()),
             SliverToBoxAdapter(child: _buildMusicVideosSection()),
             const SliverToBoxAdapter(child: HomeHero()),
             const SliverToBoxAdapter(child: HomeYtMusicShelves()),
@@ -382,20 +386,85 @@ class _HomePageState extends State<HomePage> {
 
   static const int _quickPickCount = 12;
 
-  /// Editorial first shelf: tall cards with hero, collage and typographic
-  /// layouts, so the row never reads like a plain grid of album covers.
+  /// Editorial first shelf: WinUI mixes and stations interleaved with songs
+  /// picked for this listener, so the row never reads like a plain grid of
+  /// album covers. Editorial cards still show on a cold start with no picks.
   Widget _buildQuickPicksSection() {
     return AsyncLoader<List<dynamic>>(
       future: _recommendedSongsFuture,
       builder: (context, data) {
-        if (data.isEmpty) return const SizedBox.shrink();
         final picks = data.take(_quickPickCount).toList(growable: false);
         return TopPicksSection(
           songs: picks,
           inset: _homeInset(context),
           onPlay: (index) => _playQuickPick(picks, index),
+          onFeaturedTap: _openFeaturedCard,
         );
       },
+    );
+  }
+
+  /// Home's “Find Your Mood” shelf using the real WinUI mood artwork.
+  Widget _buildMoodsSection() {
+    return HomeMoodsSection(
+      inset: _homeInset(context),
+      onMoodTap: _openMoodCard,
+    );
+  }
+
+  static ExploreMood _exploreMoodFor(
+    String label,
+    String query,
+    String subtitle,
+    String imageAsset,
+    String paletteMood,
+  ) {
+    final palette = exploreMoods.firstWhere(
+      (candidate) => candidate.label == paletteMood,
+      orElse: () => exploreMoods.first,
+    );
+    return ExploreMood(
+      label: label,
+      query: query,
+      subtitle: subtitle,
+      icon: palette.icon,
+      colors: palette.colors,
+      imageAsset: imageAsset,
+    );
+  }
+
+  void _openFeaturedCard(FeaturedCard card) {
+    final paletteMood = switch (card.action) {
+      FeaturedAction.recap => 'On Repeat',
+      FeaturedAction.newMusic => 'Feel Good',
+      FeaturedAction.heavyRotation => 'On Repeat',
+      FeaturedAction.discovery => 'Focus',
+      FeaturedAction.energyMix => 'Energy',
+      FeaturedAction.personalStation => 'On Repeat',
+      FeaturedAction.artistStation => 'Feel Good',
+    };
+    showExploreMoodSheet(
+      context,
+      _exploreMoodFor(
+        card.title,
+        card.query,
+        card.subtitle,
+        card.asset,
+        paletteMood,
+      ),
+    );
+  }
+
+  void _openMoodCard(MoodCard mood) {
+    showExploreMoodSheet(
+      context,
+      _exploreMoodFor(
+        mood.name,
+        mood.query,
+        mood.subtitle,
+        mood.asset,
+        mood.name,
+      ),
     );
   }
 

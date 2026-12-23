@@ -936,20 +936,49 @@ class _MoodChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: mood.colors,
+            if (mood.imageAsset != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset(
+                  mood.imageAsset!,
+                  width: 22,
+                  height: 22,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: mood.colors,
+                      ),
+                    ),
+                    child: Icon(
+                      mood.icon,
+                      size: 11,
+                      color: CupertinoColors.white,
+                    ),
+                  ),
                 ),
+              )
+            else
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: mood.colors,
+                  ),
+                ),
+                child: Icon(mood.icon, size: 11, color: CupertinoColors.white),
               ),
-              child: Icon(mood.icon, size: 11, color: CupertinoColors.white),
-            ),
             const SizedBox(width: 7),
             Text(
               mood.label,

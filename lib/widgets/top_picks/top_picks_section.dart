@@ -6,11 +6,6 @@
  *     the Free Software Foundation, either version 3 of the License, or
  *     (at your option) any later version.
  *
- *     FluentMusic is distributed in the hope that it will be useful,
- *     but WITHOUT ANY WARRANTY; without even the implied warranty of
- *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *     GNU General Public License for more details.
- *
  *     FluentMusic by jaypakash sahu
  *     https://github.com/ks3695602-sys/FluentMusic-Flutter
  */
@@ -19,12 +14,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/widgets/top_picks/editorial_top_pick_card.dart';
+import 'package:musify/widgets/top_picks/featured_cards.dart';
 import 'package:musify/widgets/top_picks/top_pick_card.dart';
 
 /// The editorial “Top Picks for You” carousel.
 ///
-/// Cards are deliberately taller than the standard cover shelf and switch
-/// between hero, collage and typographic layouts. Every card uses a solid
+/// WinUI editorial mixes and stations alternate with the songs picked for the
+/// listener (the same `FeaturedCards.Mix` order as the Windows app), so the
+/// row never reads like a plain grid of album covers. Every card uses a solid
 /// surface; glass is reserved for page chrome.
 class TopPicksSection extends StatelessWidget {
   const TopPicksSection({
@@ -32,6 +30,8 @@ class TopPicksSection extends StatelessWidget {
     required this.inset,
     required this.onPlay,
     super.key,
+    this.featured = featuredCards,
+    this.onFeaturedTap,
     this.heading = 'Top Picks for You',
     this.maxCards = 12,
     this.topPadding = 8,
@@ -42,6 +42,11 @@ class TopPicksSection extends StatelessWidget {
 
   /// Called with the index inside [songs] (already capped by [maxCards]).
   final ValueChanged<int> onPlay;
+
+  /// Editorial cards interleaved with [songs].
+  final List<FeaturedCard> featured;
+  final ValueChanged<FeaturedCard>? onFeaturedTap;
+
   final String heading;
   final int maxCards;
   final double topPadding;
@@ -49,22 +54,28 @@ class TopPicksSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final picks = songs.take(maxCards).toList(growable: false);
-    if (picks.isEmpty) return const SizedBox.shrink();
+    if (picks.isEmpty && featured.isEmpty) return const SizedBox.shrink();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final items = <({FeaturedCard? card, int? songIndex})>[];
+    for (var i = 0; i < math.max(featured.length, picks.length); i++) {
+      if (i < featured.length) items.add((card: featured[i], songIndex: null));
+      if (i < picks.length) items.add((card: null, songIndex: i));
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 700;
         final content = constraints.maxWidth - 2 * inset;
         final target = wide
-            ? (content + 14) / 3.35 - 14
-            : math.min(content * 0.76, 300.0);
+            ? (content + 14) / 3.6 - 14
+            : math.min(content * 0.62, 228.0);
         final width = math.min(
-          math.max(target, wide ? 220.0 : 210.0),
-          wide ? 340.0 : 300.0,
+          math.max(target, wide ? 190.0 : 180.0),
+          wide ? 260.0 : 228.0,
         );
-        final height = width * 1.24;
+        // WinUI cards are 220 x 286.
+        final height = width * (286 / 220);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,20 +120,36 @@ class TopPicksSection extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.symmetric(horizontal: inset),
                 clipBehavior: Clip.none,
-                itemCount: picks.length,
+                itemCount: items.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
+                  final item = items[index];
+                  final card = item.card;
+                  if (card != null) {
+                    final onTap = onFeaturedTap;
+                    return SizedBox(
+                      width: width,
+                      child: onTap == null
+                          ? EditorialTopPickCard(card: card, onTap: () {})
+                          : EditorialTopPickCard(
+                              card: card,
+                              onTap: () => onTap(card),
+                            ),
+                    );
+                  }
+
+                  final songIndex = item.songIndex!;
                   final collage = List<dynamic>.generate(
                     3,
-                    (offset) => picks[(index + offset) % picks.length],
+                    (offset) => picks[(songIndex + offset) % picks.length],
                   );
                   return SizedBox(
                     width: width,
                     child: TopPickCard(
-                      song: picks[index],
-                      index: index,
+                      song: picks[songIndex],
+                      index: songIndex,
                       collageSongs: collage,
-                      onTap: () => onPlay(index),
+                      onTap: () => onPlay(songIndex),
                     ),
                   );
                 },
