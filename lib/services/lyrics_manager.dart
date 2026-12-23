@@ -28,6 +28,7 @@ import 'package:http/http.dart' as http;
 import 'package:musify/services/lyrics/binimum_provider.dart';
 import 'package:musify/services/lyrics/bit_chord_providers.dart';
 import 'package:musify/services/lyrics/lrc_parser.dart';
+import 'package:musify/services/lyrics/lrc_red_provider.dart';
 import 'package:musify/services/lyrics/lyrics_models.dart';
 import 'package:musify/services/lyrics/lyrics_query.dart';
 import 'package:musify/services/lyrics/lyrics_settings.dart';
@@ -238,6 +239,11 @@ class LyricsManager {
     TrackInfo track,
   ) {
     switch (provider) {
+      case LyricsProvider.lrcRed:
+        return _tryVariants(
+          variants,
+          (variant) => fetchFromLrcRed(variant, client: _client),
+        );
       case LyricsProvider.betterLyrics:
         return _tryVariants(
           variants,

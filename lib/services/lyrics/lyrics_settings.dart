@@ -26,6 +26,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 /// and `lyricsmania.com` scrapers stay as a final, non-configurable fallback
 /// because they carry no API key or quota.
 enum LyricsProvider {
+  lrcRed(
+    'lrc_red',
+    'lrc.red',
+    'Word-synced TTML or line-synced LRC keyed by ISRC',
+    enabledByDefault: true,
+  ),
   betterLyrics(
     'better_lyrics',
     'BetterLyrics',
@@ -126,9 +132,16 @@ List<LyricsProvider> _loadOrder() {
         ordered.add(provider);
     }
   }
-  // New releases append instead of resetting the user's existing order.
+  // lrc.red is the Windows-parity lead source, so an existing install gets
+  // it once at the front; other new releases append instead of resetting the
+  // user's existing order. Users can still reorder or disable it in Settings.
   for (final provider in LyricsProvider.values) {
-    if (!ordered.contains(provider)) ordered.add(provider);
+    if (ordered.contains(provider)) continue;
+    if (provider == LyricsProvider.lrcRed) {
+      ordered.insert(0, provider);
+    } else {
+      ordered.add(provider);
+    }
   }
   return List.unmodifiable(ordered);
 }
@@ -172,6 +185,32 @@ void setLyricsProviderEnabled(LyricsProvider provider, bool enabled) {
   }
   lyricsEnabledProviders.value = Set.unmodifiable(next);
   _settingsBox?.put(_enabledKey(provider), enabled).ignore();
+}
+
+/// The provider the player tries first, or null when every provider is off.
+LyricsProvider? preferredLyricsProvider() {
+  final enabled = enabledLyricsProviders();
+  return enabled.isEmpty ? null : enabled.first;
+}
+
+/// Makes [provider] the first lyrics source and switches it on.
+///
+/// Used by the in-player source picker: the next lookup tries this provider
+/// before falling back to the rest of the enabled chain.
+void setPreferredLyricsProvider(LyricsProvider provider) {
+  if (!lyricsEnabledProviders.value.contains(provider)) {
+    setLyricsProviderEnabled(provider, true);
+  }
+  final next = List<LyricsProvider>.from(lyricsProviderOrder.value)
+    ..remove(provider)
+    ..insert(0, provider);
+  lyricsProviderOrder.value = List.unmodifiable(next);
+  _settingsBox
+      ?.put(
+        _orderKey,
+        next.map((item) => item.storageValue).toList(growable: false),
+      )
+      .ignore();
 }
 
 /// Moves [provider] by [delta] places. No-op at the ends.

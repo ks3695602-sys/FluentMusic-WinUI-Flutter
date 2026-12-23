@@ -12,6 +12,7 @@ import 'package:musify/mornye_player/providers/song_lyrics_offset_provider.dart'
 import 'package:musify/mornye_player/widgets/audio_info_sheet.dart';
 import 'package:musify/mornye_player/widgets/playback_tempo_sheet.dart';
 import 'package:musify/services/common_services.dart';
+import 'package:musify/services/lyrics/lyrics_settings.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/widgets/glass/glass_sheet_style.dart';
@@ -99,6 +100,11 @@ class _PlayerOverflowMenuState extends ConsumerState<PlayerOverflowMenu> {
     if (_songOfflineStatus.value != offline) _songOfflineStatus.value = offline;
   }
 
+  void _selectLyricsProvider(LyricsProvider provider) {
+    setPreferredLyricsProvider(provider);
+    unawaited(widget.metadata.reloadLyrics());
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
@@ -107,6 +113,7 @@ class _PlayerOverflowMenuState extends ConsumerState<PlayerOverflowMenu> {
     final appOffset = ref.watch(appLyricsOffsetProvider);
     final song = mediaItemToMap(widget.mediaItem);
     final moreTooltip = MaterialLocalizations.of(context).moreButtonTooltip;
+    final preferredProvider = preferredLyricsProvider();
     final sharedItems = buildSongGlassMenuItems(
       context: context,
       song: song,
@@ -166,6 +173,23 @@ class _PlayerOverflowMenuState extends ConsumerState<PlayerOverflowMenu> {
                     .setPlayerShowVolume(!settings.playerShowVolume),
               ),
               const GlassMenuDivider(),
+              GlassMenuItem(
+                title: 'Lyrics source',
+                subtitle: preferredProvider?.displayName ?? 'Fallback',
+                icon: const Icon(CupertinoIcons.text_alignleft),
+                submenu: [
+                  for (final provider in lyricsProviderOrder.value)
+                    GlassMenuItem(
+                      title: provider.displayName,
+                      semanticsSelected: preferredProvider == provider,
+                      trailing: preferredProvider == provider
+                          ? const Icon(CupertinoIcons.checkmark_alt, size: 18)
+                          : null,
+                      onTap: () => _selectLyricsProvider(provider),
+                    ),
+                ],
+                onTap: () {},
+              ),
               GlassMenuItem(
                 title: 'Lyrics offset',
                 subtitle: formatLyricsOffsetMs(appOffset + songOffset),

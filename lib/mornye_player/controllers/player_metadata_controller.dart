@@ -170,12 +170,21 @@ class PlayerMetadataController extends ChangeNotifier {
   Future<void> ensureFileMetadata() async {}
 
   /// Fetches lyrics again for the playing item.
-  Future<void> searchOnline() async {
+  Future<void> searchOnline() => _fetchOnline(clearOnMiss: false, force: false);
+
+  /// Refetches after the user changes the lyrics source: an in-flight lookup
+  /// is superseded, and a miss clears the previous source's lyrics so the
+  /// player shows the empty state instead of stale text.
+  Future<void> reloadLyrics() => _fetchOnline(clearOnMiss: true, force: true);
+
+  Future<void> _fetchOnline({
+    required bool clearOnMiss,
+    required bool force,
+  }) async {
     final item = _item;
-    if (_disposed || item == null || _searchingOnline || !canSearchOnline) {
-      return;
-    }
-    final generation = _generation;
+    if (_disposed || item == null || !canSearchOnline) return;
+    if (_searchingOnline && !force) return;
+    final generation = ++_generation;
     _searchingOnline = true;
     _onlineSearchMissed = false;
     _onlineLyricsSaveFailed = false;
@@ -192,6 +201,10 @@ class PlayerMetadataController extends ChangeNotifier {
     _searchingOnline = false;
     if (fetched == null || fetched.isEmpty) {
       _onlineSearchMissed = true;
+      if (clearOnMiss) {
+        _lyrics = ParsedLyrics.empty;
+        _rawLyrics = '';
+      }
     } else {
       _lyrics = _toParsedLyrics(fetched);
       _rawLyrics = fetched.text;
