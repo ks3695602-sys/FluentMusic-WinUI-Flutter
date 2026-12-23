@@ -5,7 +5,7 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD `220aa79` (merge of `feat/ios27-redesign`; **not pushed**).
+- Branch: local `main`, HEAD `b5babc1` (Phase 1 on top of merge `220aa79` of `feat/ios27-redesign`; **main not pushed**).
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
@@ -32,11 +32,11 @@
 - [x] Announcement `check.json` URL + desktop sidebar version + repo links updated.
 
 ### Phase 1 verification
-- [x] `flutter analyze --no-fatal-infos --no-fatal-warnings` green (exit 0; 0 errors / 0 warnings; only pre-existing info lints).
+- [x] `flutter analyze --no-fatal-infos --no-fatal-warnings` green (exit 0; 0 errors / 0 warnings; 622 info lints, baseline ~626).
 - [ ] `flutter test` full suite: blocked on this Windows host — `window_manager`/`objective_c` native-asset hooks need MSVC (`No compiler configured on host 'windows_x64' with target 'windows_x64'`). CI on ubuntu (analyze-only workflow) is the full-suite gate.
 - [x] `test/update_models_test.dart` logic verified via an isolated temp Flutter package (11/11 tests passed) because root `flutter test` cannot build native hooks locally without MSVC.
-- [ ] Commit + CI/feature-branch push decision (do NOT push `main` without protecting `v1.5.7` release assets).
-- [ ] Update this file after commit/CI result.
+- [x] Phase 1 committed locally: `b5babc1` (25 files; `MainWindow.xaml` left untracked). Feature-branch CI push pending.
+- [ ] Update this file after CI result.
 
 ## Next workstreams (see `docs/MASTER_PLAN.md`)
 - **Phase 2**: W5 song loading speed; W6 real WinUI Top Picks/Moods assets; W7 `lrc.red` + in-player provider changer; W8 Android icon changer (18 Windows styles); W10 calm UI polish/defaults.
