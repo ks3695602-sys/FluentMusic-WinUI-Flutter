@@ -379,6 +379,8 @@ class _LyricsViewWidgetState extends State<LyricsViewWidget> {
       duration: widget.metadata.duration,
       album: widget.metadata.album,
       videoId: widget.metadata.extras?['ytid']?.toString(),
+      rawTitle: widget.metadata.extras?['rawTitle']?.toString(),
+      rawArtist: widget.metadata.extras?['rawArtist']?.toString(),
     );
   }
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  *     Copyright (C) 2026 Valeri Gokadze
  *
  *     Musify is free software: you can redistribute it and/or modify
@@ -20,8 +20,6 @@
  */
 
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -45,7 +43,9 @@ import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/formatter.dart';
 import 'package:musify/utilities/listening_stats_utils.dart';
+import 'package:musify/services/router_service.dart';
 import 'package:musify/widgets/announcement_box.dart';
+import 'package:musify/widgets/chrome/fluent_page_header.dart';
 import 'package:musify/widgets/home/home_artists_rail.dart';
 import 'package:musify/widgets/home/home_genres.dart';
 import 'package:musify/widgets/home/home_hero.dart';
@@ -58,6 +58,7 @@ import 'package:musify/widgets/playlist_cube.dart';
 import 'package:musify/widgets/recommended_songs_section.dart';
 import 'package:musify/widgets/section_header.dart';
 import 'package:musify/widgets/song_glass_menu.dart';
+import 'package:musify/widgets/top_picks/top_picks_section.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -108,12 +109,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark ? const Color(0xFF000000) : const Color(0xFFF7F7FA);
-    final iconBgColor = isDark
-        ? CupertinoColors.white.withValues(alpha: 0.12)
-        : const Color(0xFF000000).withValues(alpha: 0.08);
-    final iconBorderColor = isDark
-        ? CupertinoColors.white.withValues(alpha: 0.20)
-        : const Color(0xFF000000).withValues(alpha: 0.15);
+    final titleColor = isDark ? CupertinoColors.white : const Color(0xFF1C1C1E);
     final screenSize = MediaQuery.sizeOf(context);
     final shortLandscape =
         screenSize.height < screenSize.width && screenSize.height < 720;
@@ -134,20 +130,41 @@ class _HomePageState extends State<HomePage> {
           slivers: <Widget>[
             SliverPersistentHeader(
               pinned: true,
-              delegate: _HomeHeaderDelegate(
+              delegate: FluentPageHeaderDelegate(
                 title: context.l10n?.home ?? 'Home',
-                profileInitial: profileInitial,
                 isDark: isDark,
-                expandedExtent: shortLandscape ? 72.0 : 96.0,
-                expandedTitleSize: shortLandscape ? 28.0 : 34.0,
-                iconBgColor: iconBgColor,
-                iconBorderColor: iconBorderColor,
-                onProfileTap: () => context.go('/settings'),
-                onThemeToggle: () {
-                  final next = isDark ? ThemeMode.light : ThemeMode.dark;
-                  addOrUpdateData<int>('settings', 'themeIndex', next.index);
-                  Musify.updateAppState(context, newThemeMode: next);
-                },
+                expandedExtent: shortLandscape ? 78.0 : 104.0,
+                expandedTitleSize: shortLandscape ? 30.0 : 34.0,
+                horizontalInset: screenSize.width >= 700 ? 24 : 16,
+                actions: [
+                  FluentHeaderAction(
+                    icon: Icon(
+                      CupertinoIcons.search,
+                      color: titleColor,
+                      size: 21,
+                    ),
+                    onPressed: InlineSearchBridge.requestActivate,
+                    semanticLabel: 'Search',
+                  ),
+                  FluentHeaderAction(
+                    icon: profileInitial.isEmpty
+                        ? Icon(
+                            CupertinoIcons.person_crop_circle_fill,
+                            color: titleColor,
+                            size: 23,
+                          )
+                        : Text(
+                            profileInitial,
+                            style: TextStyle(
+                              color: titleColor,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                    onPressed: () => context.go(NavigationManager.settingsPath),
+                    semanticLabel: 'Open profile',
+                  ),
+                ],
               ),
             ),
             // Announcement (only when a remote message exists)
@@ -365,171 +382,20 @@ class _HomePageState extends State<HomePage> {
 
   static const int _quickPickCount = 12;
 
-  /// Mornye's first shelf: tall 3:4 cards, one full card and the next peeking
-  /// on a phone, a little over four across on a wide pane.
+  /// Editorial first shelf: tall cards with hero, collage and typographic
+  /// layouts, so the row never reads like a plain grid of album covers.
   Widget _buildQuickPicksSection() {
     return AsyncLoader<List<dynamic>>(
       future: _recommendedSongsFuture,
       builder: (context, data) {
         if (data.isEmpty) return const SizedBox.shrink();
-        final picks = data.take(_quickPickCount).toList();
-        final inset = _homeInset(context);
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 700;
-            final content = constraints.maxWidth - 2 * inset;
-            final width = wide
-                ? ((content + 12) / 4.6 - 12).clamp(180.0, 300.0)
-                : math.min(content - 44, 280).clamp(160.0, 280.0).toDouble();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _HomeSectionHeading(
-                  title: 'Top Picks for You',
-                  inset: inset,
-                  top: 8,
-                ),
-                SizedBox(
-                  height: width * 4 / 3,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.symmetric(horizontal: inset),
-                    clipBehavior: Clip.none,
-                    itemCount: picks.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) => SizedBox(
-                      width: width,
-                      child: _topPickCard(
-                        picks[index],
-                        index,
-                        data,
-                        width,
-                        Theme.of(context).colorScheme,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+        final picks = data.take(_quickPickCount).toList(growable: false);
+        return TopPicksSection(
+          songs: picks,
+          inset: _homeInset(context),
+          onPlay: (index) => _playQuickPick(picks, index),
         );
       },
-    );
-  }
-
-  /// A full-bleed cover with its caption over a dark gradient foot. The
-  /// gradient replaces the old live backdrop blur, so a shelf of these cards
-  /// costs one cheap paint instead of a filter per frame.
-  Widget _topPickCard(
-    dynamic song,
-    int index,
-    List<dynamic> songs,
-    double width,
-    ColorScheme colorScheme,
-  ) {
-    final title = song['title']?.toString() ?? '';
-    final artist = song['artist']?.toString() ?? '';
-    final artwork =
-        song['highResImage'] ?? song['image'] ?? song['lowResImage'];
-    final label = artist.isEmpty ? title : '$title, $artist';
-    return Semantics(
-      button: true,
-      label: label,
-      child: SongGlassMenu(
-        song: song,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _playQuickPick(songs, index),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: width,
-              height: width * 4 / 3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.cover,
-                    clipBehavior: Clip.hardEdge,
-                    child: PlaylistArtwork(
-                      playlistArtwork: artwork?.toString(),
-                      playlistTitle: title,
-                      size: width * 4 / 3,
-                      cubeIcon: CupertinoIcons.music_note,
-                    ),
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.transparent,
-                          colorScheme.shadow.withValues(alpha: 0.18),
-                          colorScheme.shadow.withValues(alpha: 0.88),
-                        ],
-                        stops: const [0.0, 0.42, 0.62, 1],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 14,
-                    right: 14,
-                    bottom: 12,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Made for you',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSurface.withValues(
-                              alpha: 0.72,
-                            ),
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: colorScheme.onSurface,
-                            letterSpacing: -0.3,
-                            height: 1.15,
-                          ),
-                        ),
-                        if (artist.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.7,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -929,21 +795,16 @@ double _homeInset(BuildContext context) {
 /// A compact shelf heading, quieter than the 22 px section titles used by
 /// deeper library pages.
 class _HomeSectionHeading extends StatelessWidget {
-  const _HomeSectionHeading({
-    required this.title,
-    required this.inset,
-    this.top = 18,
-  });
+  const _HomeSectionHeading({required this.title, required this.inset});
 
   final String title;
   final double inset;
-  final double top;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: EdgeInsets.fromLTRB(inset, top, inset, 10),
+      padding: EdgeInsets.fromLTRB(inset, 18, inset, 10),
       child: Text(
         title,
         maxLines: 1,
@@ -956,174 +817,5 @@ class _HomeSectionHeading extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Large "Home" title that collapses into a compact blurred bar, with the
-/// profile avatar on the title's line as in the Mornye reference.
-///
-/// The blur layer only exists once the header is actually collapsing, so the
-/// page pays zero backdrop cost at rest.
-class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
-  const _HomeHeaderDelegate({
-    required this.title,
-    required this.profileInitial,
-    required this.isDark,
-    required this.expandedExtent,
-    required this.expandedTitleSize,
-    required this.iconBgColor,
-    required this.iconBorderColor,
-    required this.onProfileTap,
-    required this.onThemeToggle,
-  });
-
-  final String title;
-  final String profileInitial;
-  final bool isDark;
-  final double expandedExtent;
-  final double expandedTitleSize;
-  final Color iconBgColor;
-  final Color iconBorderColor;
-  final VoidCallback onProfileTap;
-  final VoidCallback onThemeToggle;
-
-  // Short landscape windows give the title less headroom so the first shelf
-  // starts higher, matching the Mornye header's shortened variant.
-  static const double _minExtent = 56;
-
-  @override
-  double get maxExtent => expandedExtent;
-
-  @override
-  double get minExtent => _minExtent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final t = (shrinkOffset / (expandedExtent - _minExtent)).clamp(0.0, 1.0);
-    final titleColor = isDark ? CupertinoColors.white : const Color(0xFF1C1C1E);
-    final surface = isDark ? const Color(0xFF000000) : const Color(0xFFF7F7FA);
-    final titleSize = ui.lerpDouble(expandedTitleSize, 20, t)!;
-    final titleWeight = t > 0.55 ? FontWeight.w700 : FontWeight.w800;
-    final inset = MediaQuery.sizeOf(context).width >= 700 ? 24.0 : 16.0;
-
-    final content = Container(
-      color: surface.withValues(alpha: 0.84 * t),
-      padding: EdgeInsets.symmetric(horizontal: inset),
-      child: Stack(
-        children: <Widget>[
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: titleColor,
-                  fontSize: titleSize,
-                  fontWeight: titleWeight,
-                  letterSpacing: -0.8,
-                ),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomRight,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    button: true,
-                    label: isDark
-                        ? 'Switch to light theme'
-                        : 'Switch to dark theme',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onThemeToggle,
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: iconBgColor,
-                          border: Border.all(color: iconBorderColor),
-                        ),
-                        child: Icon(
-                          isDark
-                              ? CupertinoIcons.moon_fill
-                              : CupertinoIcons.sun_max_fill,
-                          color: titleColor,
-                          size: 21,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Semantics(
-                    button: true,
-                    label: 'Open profile',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onProfileTap,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: iconBgColor,
-                          border: Border.all(color: iconBorderColor),
-                        ),
-                        child: profileInitial.isEmpty
-                            ? Icon(
-                                CupertinoIcons.person_crop_circle_fill,
-                                color: titleColor,
-                                size: 25,
-                              )
-                            : Text(
-                                profileInitial,
-                                style: TextStyle(
-                                  color: titleColor,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (t <= 0.01) return content;
-
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 18 * t, sigmaY: 18 * t),
-        child: content,
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _HomeHeaderDelegate oldDelegate) {
-    return oldDelegate.title != title ||
-        oldDelegate.profileInitial != profileInitial ||
-        oldDelegate.isDark != isDark ||
-        oldDelegate.expandedExtent != expandedExtent ||
-        oldDelegate.expandedTitleSize != expandedTitleSize ||
-        oldDelegate.iconBgColor != iconBgColor ||
-        oldDelegate.iconBorderColor != iconBorderColor ||
-        oldDelegate.onProfileTap != onProfileTap ||
-        oldDelegate.onThemeToggle != onThemeToggle;
   }
 }

@@ -69,6 +69,14 @@ class MusicVideoController extends ChangeNotifier {
       _notify();
     });
     _speedSub = _audio.speedStream.listen((_) => _sync());
+    // A scrub, a track change or the engine's own correction is the one moment
+    // the picture must jump exactly once, then settle. Drift polling alone
+    // reacted late and could fight the seek it had just issued.
+    _discontinuitySub = _audio.positionDiscontinuityStream.listen((_) {
+      if (_status != MusicVideoStatus.ready) return;
+      _resyncPending = true;
+      unawaited(_sync());
+    });
     _syncTimer = Timer.periodic(_syncEvery, (_) => _sync());
   }
 
@@ -78,7 +86,8 @@ class MusicVideoController extends ChangeNotifier {
   static const Duration _syncEvery = Duration(milliseconds: 250);
 
   /// No second seek inside this, while the first is still landing.
-  static const Duration _seekCooldown = Duration(milliseconds: 1500);
+  static const Duration _seekCooldown = Duration(milliseconds: 1200);
+  static const Duration _seekSettle = Duration(milliseconds: 900);
 
   /// A paused decoder follows a scrub almost immediately.
   static const Duration _pausedDrift = Duration(milliseconds: 40);
@@ -100,6 +109,7 @@ class MusicVideoController extends ChangeNotifier {
   late final AudioPlayer _audio;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<double>? _speedSub;
+  StreamSubscription<PositionDiscontinuity>? _discontinuitySub;
   Timer? _syncTimer;
 
   MusicVideoStatus _status = MusicVideoStatus.idle;
@@ -138,7 +148,8 @@ class MusicVideoController extends ChangeNotifier {
   int _generation = 0;
   int _loadedCap = 0;
   DateTime _lastSeekAt = DateTime.fromMillisecondsSinceEpoch(0);
-  int _seekLeadMs = 250;
+  DateTime _settleUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _resyncPending = false;
 
   /// How far ahead of the audio a seek is aimed: what the last one took.
   final Map<String, _CachedStream> _streams = {};
@@ -180,6 +191,7 @@ class MusicVideoController extends ChangeNotifier {
     _shownVideoId = null;
     _quality = _quality.copyWith(heights: const [], clearActive: true);
     _setStatus(MusicVideoStatus.loading);
+    _resyncPending = false;
     await _disposeVideoController();
     if (!_isCurrent(generation)) return false;
 
@@ -239,18 +251,16 @@ class MusicVideoController extends ChangeNotifier {
       await controller.setLooping(false);
       await controller.setPlaybackSpeed(_audio.speed);
       controller.addListener(_onVideoChanged);
-      _setStatus(MusicVideoStatus.ready);
 
-      // Start where the audio is, aimed a little ahead for the seek's landing.
-      final start = _audio.position;
-      _lastSeekAt = DateTime.now();
-      await controller.seekTo(
-        _clampDuration(
-          start + Duration(milliseconds: _seekLeadMs),
-          controller.value.duration,
-        ),
-      );
-      if (!_isCurrent(generation)) return false;
+      // Start where the audio is. The old few-hundred-ms lead made the
+      // picture land ahead, so the next poll classified it as drift and
+      // seeked again—the stutter heard after every scrub.
+      await _seek(controller, _audio.position);
+      if (!_isCurrent(generation) || !identical(_video, controller)) {
+        await _disposeSpecific(controller);
+        return false;
+      }
+      _setStatus(MusicVideoStatus.ready);
       if (_audio.playing) {
         await controller.play();
       }
@@ -455,7 +465,7 @@ class MusicVideoController extends ChangeNotifier {
     return List.unmodifiable(heights);
   }
 
-  Future<void> _sync({bool forceSeek = false}) async {
+  Future<void> _sync() async {
     final video = _video;
     if (_disposed ||
         _syncInProgress ||
@@ -470,10 +480,17 @@ class MusicVideoController extends ChangeNotifier {
       final audioPos = _audio.position;
       final now = DateTime.now();
       final value = video.value;
+      final forceSeek = _resyncPending;
 
       if (!_audio.playing) {
         if (value.isPlaying) await video.pause();
         await _setVideoSpeed(video, speed);
+        if (forceSeek) {
+          _resyncPending = false;
+          await _seek(video, audioPos);
+          return;
+        }
+        if (now.isBefore(_settleUntil)) return;
         if ((value.position - audioPos).abs() > _pausedDrift &&
             now.difference(_lastSeekAt) > _pausedCooldown) {
           await _seek(video, audioPos);
@@ -484,17 +501,27 @@ class MusicVideoController extends ChangeNotifier {
       if (!value.isPlaying) await video.play();
       if (value.isBuffering) return;
 
+      // The audio moved on purpose: follow it once, then let the decoder land
+      // before judging drift again.
+      if (forceSeek) {
+        _resyncPending = false;
+        await _seek(video, audioPos);
+        return;
+      }
+
+      if (now.isBefore(_settleUntil)) return;
+
       final drift = value.position - audioPos;
-      if (forceSeek || drift.abs() > _seekDrift) {
-        if (forceSeek || now.difference(_lastSeekAt) > _seekCooldown) {
-          await _seek(video, audioPos + Duration(milliseconds: _seekLeadMs));
+      if (drift.abs() > _seekDrift) {
+        if (now.difference(_lastSeekAt) > _seekCooldown) {
+          await _seek(video, audioPos);
         }
         return;
       }
 
       // Catch up (or wait) over about a second, rather than jumping.
       final nudge = drift.inMilliseconds.abs() > _ignoreDriftMs
-          ? (-drift.inMilliseconds / 1000).clamp(-0.1, 0.1)
+          ? (-drift.inMilliseconds / 1000).clamp(-0.06, 0.06)
           : 0.0;
       await _setVideoSpeed(video, speed * (1 + nudge));
     } catch (_) {
@@ -506,12 +533,12 @@ class MusicVideoController extends ChangeNotifier {
 
   Future<void> _seek(VideoPlayerController video, Duration position) async {
     _lastSeekAt = DateTime.now();
-    final started = _lastSeekAt;
     try {
       await video.seekTo(_clampDuration(position, video.value.duration));
     } finally {
-      final took = DateTime.now().difference(started).inMilliseconds;
-      _seekLeadMs = ((_seekLeadMs + took) ~/ 2).clamp(0, 1500);
+      // Count the settle window from when the seek actually landed, not from
+      // when it was requested.
+      _settleUntil = DateTime.now().add(_seekSettle);
     }
   }
 
@@ -601,6 +628,7 @@ class MusicVideoController extends ChangeNotifier {
     _syncTimer?.cancel();
     unawaited(_stateSub?.cancel());
     unawaited(_speedSub?.cancel());
+    unawaited(_discontinuitySub?.cancel());
     final controller = _video;
     _video = null;
     if (controller != null) unawaited(_disposeSpecific(controller));

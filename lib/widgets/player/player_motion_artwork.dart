@@ -21,6 +21,7 @@ class PlayerMotionArtwork extends StatefulWidget {
     required this.colorScheme,
     required this.videoController,
     this.cacheWidth,
+    this.forceSongArtwork = false,
     super.key,
   });
 
@@ -28,6 +29,9 @@ class PlayerMotionArtwork extends StatefulWidget {
   final ColorScheme colorScheme;
   final MusicVideoController videoController;
   final int? cacheWidth;
+
+  /// Shows the still cover for this session even when a video is available.
+  final bool forceSongArtwork;
 
   @override
   State<PlayerMotionArtwork> createState() => _PlayerMotionArtworkState();
@@ -66,6 +70,7 @@ class _PlayerMotionArtworkState extends State<PlayerMotionArtwork> {
       colorScheme: widget.colorScheme,
       cacheWidth: widget.cacheWidth,
     );
+    if (widget.forceSongArtwork) return staticArt;
     final videoSupported =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return ValueListenableBuilder<bool>(

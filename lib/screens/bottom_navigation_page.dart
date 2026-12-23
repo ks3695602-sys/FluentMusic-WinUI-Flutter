@@ -74,11 +74,13 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
   void initState() {
     super.initState();
     InlineSearchBridge.collapseRequest.addListener(_handleCollapseRequest);
+    InlineSearchBridge.activateRequest.addListener(_handleActivateRequest);
   }
 
   @override
   void dispose() {
     InlineSearchBridge.collapseRequest.removeListener(_handleCollapseRequest);
+    InlineSearchBridge.activateRequest.removeListener(_handleActivateRequest);
     _inlineSearchController.dispose();
     _inlineSearchFocusNode.dispose();
     _dockMinimizeController.dispose();
@@ -91,6 +93,22 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
     if (!mounted || !_isSearchActive) return;
     _setSearchActive(false);
     _inlineSearchFocusNode.unfocus();
+  }
+
+  /// A page's own search orb asked for the dock field.
+  void _handleActivateRequest() {
+    if (!mounted || offlineMode.value) return;
+    closeCurrentBottomSheet();
+    if (_dockMinimizeController.minimized) {
+      _dockMinimizeController.expand();
+    }
+    if (widget.child.currentIndex != 1) {
+      widget.child.goBranch(1);
+    }
+    _setSearchActive(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _inlineSearchFocusNode.requestFocus();
+    });
   }
 
   /// Keeps the dock state and the Explore landing bridge in lockstep.

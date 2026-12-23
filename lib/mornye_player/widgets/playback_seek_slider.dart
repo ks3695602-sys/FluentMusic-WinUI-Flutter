@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/mornye_player/theme/mornye_theme.dart';
 import 'package:musify/mornye_player/utils/playback_seek_preview.dart';
@@ -37,11 +39,23 @@ class PlaybackSeekSlider extends StatefulWidget {
 
 class _PlaybackSeekSliderState extends State<PlaybackSeekSlider> {
   double? _previewMs;
+
+  /// The thumb stays on the committed target until the engine reports near
+  /// it; without this the old position tick snapped it back for a frame.
+  double? _heldMs;
+  Timer? _holdTimer;
+  static const Duration _holdTimeout = Duration(seconds: 2);
+  static const int _holdToleranceMs = 1200;
+
   int _gestureGeneration = 0;
   Object? _previewSession;
 
   void _start(double value) {
     _gestureGeneration++;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _heldMs = null;
+    _previewMs = value;
     _previewSession = widget.preview?.begin(
       Duration(milliseconds: value.round()),
     );
@@ -65,18 +79,48 @@ class _PlaybackSeekSliderState extends State<PlaybackSeekSlider> {
     final generation = _gestureGeneration;
     final preview = widget.preview;
     final session = _previewSession;
+    final maxMs = widget.duration.inMilliseconds.toDouble();
+    final target = maxMs > 0 ? value.clamp(0, maxMs).toDouble() : value;
+
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _heldMs = target;
+    if (mounted) {
+      setState(() => _previewMs = null);
+    } else {
+      _previewMs = null;
+    }
+
     try {
-      await widget.onSeek(Duration(milliseconds: value.round()));
+      await widget.onSeek(Duration(milliseconds: target.round()));
     } finally {
       preview?.end(session);
-      if (mounted && generation == _gestureGeneration) {
-        setState(() => _previewMs = null);
+      // A seek that never lands must not pin the thumb forever.
+      if (mounted && generation == _gestureGeneration && _heldMs == target) {
+        _holdTimer?.cancel();
+        _holdTimer = Timer(_holdTimeout, () {
+          if (mounted) setState(() => _heldMs = null);
+        });
       }
     }
   }
 
   @override
+  void didUpdateWidget(PlaybackSeekSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final held = _heldMs;
+    if (held == null) return;
+    final reported = widget.position.inMilliseconds.toDouble();
+    if ((reported - held).abs() <= _holdToleranceMs) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+      _heldMs = null; // build follows this callback, so no setState needed
+    }
+  }
+
+  @override
   void dispose() {
+    _holdTimer?.cancel();
     final preview = widget.preview;
     final session = _previewSession;
     // Rotation or track replacement can remove this slider during layout.
@@ -91,9 +135,10 @@ class _PlaybackSeekSliderState extends State<PlaybackSeekSlider> {
     final enabled = durationMs > 0;
     final maxMs = enabled ? durationMs.toDouble() : 1.0;
     if (context.isMornye) {
-      final currentMs = (_previewMs ?? widget.position.inMilliseconds)
-          .clamp(0, maxMs)
-          .toDouble();
+      final currentMs =
+          (_previewMs ?? _heldMs ?? widget.position.inMilliseconds)
+              .clamp(0, maxMs)
+              .toDouble();
       String percentage(double milliseconds) =>
           '${(milliseconds / maxMs * 100).clamp(0, 100).round()}%';
       return Semantics(
@@ -142,10 +187,10 @@ class _PlaybackSeekSliderState extends State<PlaybackSeekSlider> {
           _previewMs == null,
       child: Slider(
         value: enabled
-            ? (_previewMs ?? widget.position.inMilliseconds.toDouble()).clamp(
-                0,
-                maxMs,
-              )
+            ? (_previewMs ??
+                      _heldMs ??
+                      widget.position.inMilliseconds.toDouble())
+                  .clamp(0, maxMs)
             : 0,
         max: maxMs,
         // Keeps the default 48dp height around the 20dp thumb.

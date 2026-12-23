@@ -84,6 +84,11 @@ Map<String, dynamic> returnSongLayout(
     'artist': artist,
     'artistId': song.channelId.toString(),
     'videoAuthor': song.author,
+    // Kept for lyrics lookups: the split above turns
+    // "Dhurandhar - Title Track | Ranveer Singh, ..." into artist
+    // "Dhurandhar" and a mangled title, losing the real song name.
+    'rawTitle': song.title,
+    'rawArtist': song.author,
     'image': playlistImage ?? song.thumbnails.standardResUrl,
     'lowResImage': playlistImage ?? song.thumbnails.lowResUrl,
     'highResImage': playlistImage ?? song.thumbnails.maxResUrl,

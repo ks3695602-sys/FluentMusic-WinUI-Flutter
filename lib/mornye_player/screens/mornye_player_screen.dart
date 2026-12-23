@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +44,9 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
   late final PlayerMetadataController _metadata = PlayerMetadataController();
   final _seekPreview = PlaybackSeekPreview();
   late int _page = widget.initialPage;
+
+  /// Session-only override: the next track goes back to video artwork.
+  bool _showSongArtwork = false;
   late final mvw.MusicVideoController _musicVideoController =
       mvw.MusicVideoController();
 
@@ -61,6 +64,7 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
       (previous, next) {
         if (previous?.value?.id != next.value?.id) {
           _seekPreview.reset();
+          _showSongArtwork = false;
           unawaited(_loadMusicVideo(next.value));
         }
         unawaited(_metadata.load(next.value));
@@ -78,6 +82,7 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
 
   void _onMusicVideoToggle() {
     if (!mounted) return;
+    setState(() {});
     unawaited(_loadMusicVideo(ref.read(currentMediaItemProvider).value));
   }
 
@@ -93,11 +98,29 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
     if (videoId == null ||
         !musicVideoEnabled.value ||
         offlineMode.value ||
+        _showSongArtwork ||
         defaultTargetPlatform != TargetPlatform.android) {
       await _musicVideoController.stop();
       return;
     }
     await _musicVideoController.load(videoId);
+  }
+
+  void _toggleSongArtwork() {
+    if (!mounted) return;
+    setState(() => _showSongArtwork = !_showSongArtwork);
+    unawaited(_loadMusicVideo(ref.read(currentMediaItemProvider).value));
+  }
+
+  /// Why the artwork switch cannot work for [item], or null when it can.
+  String? _videoUnavailableReason(MediaItem item) {
+    if (_ytidOf(item) == null) return 'No music video for this track';
+    if (offlineMode.value) return 'Unavailable in offline mode';
+    if (!musicVideoEnabled.value) return 'Music videos are off';
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return 'Music video is Android-only';
+    }
+    return null;
   }
 
   @override
@@ -166,6 +189,7 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
                           cacheWidth: PlayerArtwork.transitionCacheWidth(
                             context,
                           ),
+                          forceSongArtwork: _showSongArtwork,
                         ),
                         insetArtwork: true,
                         artworkTopInset: topInset + 36,
@@ -187,6 +211,11 @@ class _MornyePlayerScreenState extends ConsumerState<MornyePlayerScreen> {
                         lyricsOptions: null,
                         onPageChanged: _setPage,
                         onTrackNavigation: _openArtist,
+                        showSongArtwork: _showSongArtwork,
+                        onToggleSongArtwork: _toggleSongArtwork,
+                        videoUnavailableReason: _videoUnavailableReason(
+                          mediaItem,
+                        ),
                       ),
                     ),
                     _footer(context),

@@ -146,7 +146,7 @@ String lyricsManiaSlug(String input) {
 /// Handles titles that already contain the artist ("Artist - Song"), and the
 /// reversed form ("Song - Artist"), which is common on label/re-upload
 /// channels. At most [maxVariants] distinct pairs are returned.
-List<TrackInfo> buildSearchVariants(TrackInfo track, {int maxVariants = 4}) {
+List<TrackInfo> buildSearchVariants(TrackInfo track, {int maxVariants = 6}) {
   final artist = cleanArtist(track.artist);
   final title = cleanTitle(track.title);
   final result = <TrackInfo>[];
@@ -166,6 +166,32 @@ List<TrackInfo> buildSearchVariants(TrackInfo track, {int maxVariants = 4}) {
     final rawTitle = raw.trim();
     if (rawTitle.isEmpty || rawTitle == title) return;
     add(a, rawTitle);
+  }
+
+  // The raw upload title is the best rescue when the display split guessed
+  // wrong: "Dhurandhar - Title Track | Ranveer Singh, Shashwat Sachdev, ..."
+  // otherwise becomes artist "Dhurandhar" and a mangled title. Credit the
+  // performers listed after the pipe, then fall back to the channel name.
+  final raw = track.rawTitle?.trim() ?? '';
+  final rawClean = raw.isEmpty ? '' : cleanTitle(raw);
+  if (rawClean.isNotEmpty &&
+      foldDiacritics(rawClean) != foldDiacritics(title)) {
+    final pipe = raw.indexOf(' | ');
+    final listed = <String>[];
+    if (pipe >= 0) {
+      for (final part in raw.substring(pipe + 3).split(',')) {
+        final name = cleanArtist(part);
+        if (name.isEmpty || listed.contains(name)) continue;
+        listed.add(name);
+      }
+    }
+    final credited = listed.isNotEmpty
+        ? listed.join(', ')
+        : cleanArtist(track.rawArtist ?? '');
+    add(credited.isEmpty ? artist : credited, rawClean);
+    // Some catalogues only know the displayed performer; keep that pairing
+    // with the rescued title as well.
+    add(artist, rawClean);
   }
 
   final parts = title.split(_dashSeparator);

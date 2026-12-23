@@ -229,6 +229,34 @@ void main() {
         1,
       );
     });
+
+    test('cleans a YT Music style title and keeps the album', () {
+      final variants = buildSearchVariants(
+        const TrackInfo(
+          title: 'The Weeknd - Blinding Lights (Official Video) feat. Someone',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+        ),
+      );
+      expect(variants.first.artist, 'The Weeknd');
+      expect(variants.first.title, 'Blinding Lights');
+      expect(variants.first.album, 'After Hours');
+    });
+
+    test('keeps dashes inside the song title', () {
+      final variants = buildSearchVariants(
+        const TrackInfo(title: 'Artist - Song - Part 2', artist: 'Artist'),
+      );
+      expect(variants.first.artist, 'Artist');
+      expect(variants.first.title, 'Song - Part 2');
+    });
+
+    test('missing album stays null', () {
+      final variants = buildSearchVariants(
+        const TrackInfo(title: 'Song', artist: 'Artist'),
+      );
+      expect(variants.single.album, isNull);
+    });
   });
 
   group('selectBestLrclibMatch', () {

@@ -130,6 +130,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   // Timers and sleep-timer state.
   Timer? _sleepTimer;
   Timer? _debounceTimer;
+  Timer? _playbackHeartbeatTimer;
   bool sleepTimerExpired = false;
   bool sleepTimerEndOfSong = false;
 
@@ -266,6 +267,15 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
             _logStreamError('Playback event stream error', error, stackTrace);
           },
         );
+
+    // just_audio's positionStream ticks locally, but playbackEventStream can
+    // stay silent while a track is buffered and stable. Without this beat the
+    // published PlaybackState (and therefore the seek bar and time labels)
+    // only moved on a pause/seek. One emit a second matches the UI's needs.
+    _playbackHeartbeatTimer?.cancel();
+    _playbackHeartbeatTimer = Timer.periodic(_playbackStateHeartbeat, (_) {
+      if (audioPlayer.playing) _updatePlaybackState();
+    });
 
     audioPlayer.processingStateStream.distinct().listen(
       _handleProcessingStateChange,

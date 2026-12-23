@@ -32,6 +32,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
+import 'package:musify/services/search_bridge.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/app_utils.dart';
@@ -42,6 +43,7 @@ import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/offline_playlist_dialogs.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/utilities/playlist_utils.dart';
+import 'package:musify/widgets/chrome/fluent_page_header.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/library/library_artists_grid.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
@@ -121,6 +123,9 @@ class _LibraryPageState extends State<LibraryPage> {
       }
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? CupertinoColors.white : const Color(0xFF1C1C1E);
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -143,58 +148,33 @@ class _LibraryPageState extends State<LibraryPage> {
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  SliverToBoxAdapter(
-                    child: Builder(
-                      builder: (ctx) {
-                        final isDark =
-                            Theme.of(ctx).brightness == Brightness.dark;
-                        final titleColor = isDark
-                            ? CupertinoColors.white
-                            : const Color(0xFF1C1C1E);
-                        final iconBgColor = isDark
-                            ? CupertinoColors.white.withValues(alpha: 0.12)
-                            : const Color(0xFF000000).withValues(alpha: 0.08);
-                        final iconBorderColor = isDark
-                            ? CupertinoColors.white.withValues(alpha: 0.20)
-                            : const Color(0xFF000000).withValues(alpha: 0.15);
-
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 12, bottom: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                context.l10n?.library ?? 'Library',
-                                style: TextStyle(
-                                  color: titleColor,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.6,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => showCreatePlaylistDialog(context),
-                                child: Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: iconBgColor,
-                                    border: Border.all(
-                                      color: iconBorderColor,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    CupertinoIcons.add,
-                                    color: titleColor,
-                                    size: 22,
-                                  ),
-                                ),
-                              ),
-                            ],
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: FluentPageHeaderDelegate(
+                      title: context.l10n?.library ?? 'Library',
+                      isDark: isDark,
+                      horizontalInset: 0,
+                      showBarTint: false,
+                      actions: [
+                        FluentHeaderAction(
+                          icon: Icon(
+                            CupertinoIcons.search,
+                            color: titleColor,
+                            size: 21,
                           ),
-                        );
-                      },
+                          onPressed: InlineSearchBridge.requestActivate,
+                          semanticLabel: 'Search',
+                        ),
+                        FluentHeaderAction(
+                          icon: Icon(
+                            CupertinoIcons.add,
+                            color: titleColor,
+                            size: 22,
+                          ),
+                          onPressed: () => showCreatePlaylistDialog(context),
+                          semanticLabel: 'Create playlist',
+                        ),
+                      ],
                     ),
                   ),
                   SliverToBoxAdapter(child: _buildLibraryOverview()),
@@ -320,49 +300,55 @@ class _LibraryPageState extends State<LibraryPage> {
       child: Stack(
         children: [
           Positioned(
-            right: -14,
-            bottom: -14,
-            child: Icon(
-              icon,
-              size: 104,
-              color: CupertinoColors.white.withValues(alpha: 0.14),
+            right: 18,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 44,
+                color: CupertinoColors.white.withValues(alpha: 0.82),
+              ),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: CupertinoColors.white.withValues(alpha: 0.78),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+          Padding(
+            padding: const EdgeInsets.only(right: 44),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: CupertinoColors.white.withValues(alpha: 0.78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: CupertinoColors.white,
-                  fontSize: valueSize,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
+                const Spacer(),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: CupertinoColors.white,
+                    fontSize: valueSize,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                caption,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: CupertinoColors.white.withValues(alpha: 0.72),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                const SizedBox(height: 4),
+                Text(
+                  caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: CupertinoColors.white.withValues(alpha: 0.72),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -562,8 +548,16 @@ class _LibraryPageState extends State<LibraryPage> {
         child: Row(
           children: [
             const SizedBox(width: 14),
-            Icon(icon, color: color, size: 25),
-            const SizedBox(width: 13),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, color: CupertinoColors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

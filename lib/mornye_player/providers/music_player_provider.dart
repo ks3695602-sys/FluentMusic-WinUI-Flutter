@@ -30,9 +30,22 @@ final playbackStateProvider = StreamProvider<PlaybackState>(
   (ref) => audioHandler.playbackStateStream,
 );
 
+/// Live engine position. Unlike [PlaybackState.updatePosition] this ticks
+/// while a track plays even when no playback event arrives.
+final _livePositionProvider = StreamProvider<Duration>(
+  (ref) => audioHandler.positionDataStream.map((data) => data.position),
+);
+
 /// Small derived providers keep position ticks from rebuilding widgets that
 /// only care about transport state (and vice versa).
 final playbackPositionProvider = Provider<Duration>((ref) {
+  final playing = ref.watch(playbackPlayingProvider);
+  if (playing) {
+    final live = ref.watch(_livePositionProvider).value;
+    if (live != null) return live;
+  }
+  // Paused/stalled: positionStream goes quiet, and a scrub while paused only
+  // reaches us through the published state.
   return ref.watch(
     playbackStateProvider.select(
       (state) => state.value?.position ?? Duration.zero,

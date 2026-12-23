@@ -1271,9 +1271,11 @@ Future<Lyrics?> getSongLyricsResult(
   Duration? duration,
   String? album,
   String? videoId,
+  String? rawTitle,
+  String? rawArtist,
 }) async {
   if (artist == null) return null;
-  final key = '$artist - $title - ${videoId ?? ''}';
+  final key = '$artist - $title - ${videoId ?? ''} - ${rawTitle ?? ''}';
   final configuredKey = '$key - ${lyricsProviderConfigSignature()}';
   if (lastFetchedLyrics == configuredKey) return _lastLyricsResult;
 
@@ -1286,6 +1288,8 @@ Future<Lyrics?> getSongLyricsResult(
       album: album,
       duration: duration,
       videoId: videoId,
+      rawTitle: rawTitle,
+      rawArtist: rawArtist,
     ),
   );
   if (result == null) return null;
@@ -1305,6 +1309,8 @@ Future<String?> getSongLyrics(
   Duration? duration,
   String? album,
   String? videoId,
+  String? rawTitle,
+  String? rawArtist,
 }) async {
   final result = await getSongLyricsResult(
     artist,
@@ -1312,6 +1318,8 @@ Future<String?> getSongLyrics(
     duration: duration,
     album: album,
     videoId: videoId,
+    rawTitle: rawTitle,
+    rawArtist: rawArtist,
   );
   return result == null ? null : formatPlainLyrics(result);
 }

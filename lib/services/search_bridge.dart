@@ -60,6 +60,14 @@ class InlineSearchBridge {
   /// "Back to Explore" inside the results page.
   static final ValueNotifier<int> collapseRequest = ValueNotifier<int>(0);
 
+  /// Bumped when a page's own search orb asks the dock to expand its field.
+  static final ValueNotifier<int> activateRequest = ValueNotifier<int>(0);
+
+  /// Asks the dock to open its inline search field and switch to Explore.
+  static void requestActivate() {
+    activateRequest.value++;
+  }
+
   /// Last query that was submitted through the bar (handy for "recent search").
   static String get lastQuery => _lastQuery;
 

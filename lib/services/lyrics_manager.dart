@@ -120,6 +120,73 @@ class LyricsManager {
     return result;
   }
 
+  /// Searches the existing LRCLIB catalogue for [query].
+  ///
+  /// Used by the Search page's Lyrics tab. This is a read-only catalogue
+  /// lookup against a provider the app already ships with; it does not add a
+  /// new lyrics backend or change the player's fetch pipeline.
+  Future<List<LyricsSearchResult>> searchLyrics(
+    String query, {
+    int limit = 24,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+
+    try {
+      final uri = Uri.https('lrclib.net', '/api/search', {'q': trimmed});
+      final response = await _get(uri);
+      if (response.statusCode != 200) return const [];
+
+      final data = jsonDecode(
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+      );
+      if (data is! List) return const [];
+
+      final results = <LyricsSearchResult>[];
+      for (final entry in data) {
+        if (entry is! Map) continue;
+        if (entry['instrumental'] == true) continue;
+
+        final title = (entry['trackName'] ?? '').toString().trim();
+        final artist = (entry['artistName'] ?? '').toString().trim();
+        if (title.isEmpty || artist.isEmpty) continue;
+
+        final plainRaw = entry['plainLyrics'];
+        final syncedRaw = entry['syncedLyrics'];
+        final plain = plainRaw is String && plainRaw.trim().isNotEmpty
+            ? plainRaw.trim()
+            : null;
+        final parsedSynced = syncedRaw is String && syncedRaw.trim().isNotEmpty
+            ? parseLrc(syncedRaw)
+            : const <LyricLine>[];
+        final synced = parsedSynced.isEmpty ? null : parsedSynced;
+        if (plain == null && synced == null) continue;
+
+        final albumRaw = entry['albumName'];
+        final album = albumRaw?.toString().trim();
+        final seconds = entry['duration'];
+        results.add(
+          LyricsSearchResult(
+            title: title,
+            artist: artist,
+            album: album == null || album.isEmpty ? null : album,
+            duration: seconds is num
+                ? Duration(seconds: seconds.toInt())
+                : null,
+            plain: plain,
+            synced: synced,
+            source: 'lrclib.net',
+          ),
+        );
+        if (results.length >= limit) break;
+      }
+      return results;
+    } catch (e, st) {
+      _logError('LRCLIB catalogue search failed', e, st);
+      return const [];
+    }
+  }
+
   Future<Lyrics?> _search(List<TrackInfo> variants, TrackInfo track) async {
     // Providers run in the user's order. A synced result wins immediately; a
     // plain result is held until every enabled provider has had a chance to
@@ -175,26 +242,30 @@ class LyricsManager {
         return _tryVariants(
           variants,
           (variant) => fetchBetterLyrics(variant, client: _client),
+          maxVariants: 6,
         );
       case LyricsProvider.betterLyricsPortato:
         return _tryVariants(
           variants,
           (variant) =>
               fetchBetterLyrics(variant, client: _client, portato: true),
+          maxVariants: 6,
         );
       case LyricsProvider.youLyPlus:
         return _tryVariants(
           variants,
           (variant) => fetchYouLyPlus(variant, client: _client),
+          maxVariants: 6,
         );
       case LyricsProvider.binimum:
-        return _tryVariants(variants, _fetchFromBinimum);
+        return _tryVariants(variants, _fetchFromBinimum, maxVariants: 6);
       case LyricsProvider.lrclib:
-        return _tryVariants(variants, _fetchFromLrclib);
+        return _tryVariants(variants, _fetchFromLrclib, maxVariants: 6);
       case LyricsProvider.kuGou:
         return _tryVariants(
           variants,
           (variant) => fetchKuGou(variant, client: _client),
+          maxVariants: 6,
         );
       case LyricsProvider.megalobiz:
         return _tryVariants(
@@ -224,9 +295,10 @@ class LyricsManager {
 
   Future<Lyrics?> _tryVariants(
     List<TrackInfo> variants,
-    Future<Lyrics?> Function(TrackInfo) fetch,
-  ) async {
-    for (final variant in variants.take(2)) {
+    Future<Lyrics?> Function(TrackInfo) fetch, {
+    int maxVariants = 2,
+  }) async {
+    for (final variant in variants.take(maxVariants)) {
       final lyrics = await fetch(variant);
       if (lyrics != null && !lyrics.isEmpty) return lyrics;
     }

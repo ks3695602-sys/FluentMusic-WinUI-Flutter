@@ -37,6 +37,7 @@ import 'package:musify/mornye_player/routes/now_playing_route.dart';
 import 'package:musify/mornye_player/screens/mornye_player_screen.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
+import 'package:musify/services/lyrics_manager.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/search_bridge.dart';
@@ -73,29 +74,24 @@ void reloadSearchHistoryFromStorage() {
       .get('searchHistory', defaultValue: []);
 }
 
-/// Which slice of the search response the results page is showing.
+/// The three top-level search panes.
 ///
-/// Songs is the default because most searches look for a track. The other
-/// tabs narrow the page to one kind of result instead of making the listener
-/// scroll past every section; All restores the old mixed page.
-enum _SearchTab { all, songs, videos, playlists, artists }
+/// Music is the default because most searches look for a track. Lyrics uses
+/// the existing lyrics catalogue for a read-only search, and Videos owns a
+/// completely independent query/result state.
+enum _SearchTab { music, lyrics, videos }
 
 extension _SearchTabLabels on _SearchTab {
   String get label => switch (this) {
-    _SearchTab.all => 'All',
-    _SearchTab.songs => 'Songs',
+    _SearchTab.music => 'Music',
+    _SearchTab.lyrics => 'Lyrics',
     _SearchTab.videos => 'Videos',
-    _SearchTab.playlists => 'Playlists',
-    _SearchTab.artists => 'Artists',
   };
 
-  /// Null for All so the empty state keeps its generic wording.
-  String? get scopeLabel => switch (this) {
-    _SearchTab.all => null,
-    _SearchTab.songs => 'songs',
+  String get scopeLabel => switch (this) {
+    _SearchTab.music => 'music',
+    _SearchTab.lyrics => 'lyrics',
     _SearchTab.videos => 'videos',
-    _SearchTab.playlists => 'playlists or albums',
-    _SearchTab.artists => 'artists',
   };
 }
 
@@ -110,7 +106,18 @@ class _SearchPageState extends State<SearchPage> {
   List<dynamic> _playlistsSearchResult = [];
   List<RadioStation> _radioStationsSearchResult = [];
   int _latestSearchRequest = 0;
-  _SearchTab _selectedTab = _SearchTab.songs;
+  _SearchTab _selectedTab = _SearchTab.music;
+
+  // Lyrics has its own catalogue request so switching back from Videos never
+  // refetches or replaces the music result state.
+  final LyricsManager _lyricsManager = LyricsManager();
+  final TextEditingController _lyricsSearchController = TextEditingController();
+  final FocusNode _lyricsSearchFocusNode = FocusNode();
+  final ValueNotifier<bool> _fetchingLyrics = ValueNotifier(false);
+  List<LyricsSearchResult> _lyricsSearchResult = [];
+  String _lyricsResultQuery = '';
+  bool _lyricsSearchPerformed = false;
+  int _latestLyricsRequest = 0;
 
   // The Videos tab owns its own query and results so searching YouTube clips
   // never replaces the music search behind the other tabs.
@@ -177,8 +184,15 @@ class _SearchPageState extends State<SearchPage> {
     _albumsSearchResult = [];
     _playlistsSearchResult = [];
     _radioStationsSearchResult = [];
-    _selectedTab = _SearchTab.songs;
+    _selectedTab = _SearchTab.music;
     _fetchingSongs.value = false;
+    _latestLyricsRequest++;
+    _lyricsSearchResult = [];
+    _lyricsResultQuery = '';
+    _lyricsSearchPerformed = false;
+    _fetchingLyrics.value = false;
+    _lyricsSearchController.clear();
+    _lyricsSearchFocusNode.unfocus();
     _clearVideoSearchResults();
     FocusManager.instance.primaryFocus?.unfocus();
     // The dock owns its own field; ask it to collapse back to the pill.
@@ -191,7 +205,10 @@ class _SearchPageState extends State<SearchPage> {
     InlineSearchBridge.request.removeListener(_handleInlineSearch);
     InlineSearchBridge.clearRequest.removeListener(_handleInlineClear);
     _fetchingSongs.dispose();
+    _fetchingLyrics.dispose();
     _fetchingVideos.dispose();
+    _lyricsSearchController.dispose();
+    _lyricsSearchFocusNode.dispose();
     _videoSearchController.dispose();
     _videoSearchFocusNode.dispose();
     super.dispose();
@@ -400,6 +417,18 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _buildResultsPage(BuildContext context) {
     final topPadding = MediaQuery.paddingOf(context).top;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
+    final headerQuery = switch (_selectedTab) {
+      _SearchTab.music => _query,
+      _SearchTab.lyrics => _lyricsSearchPerformed ? _lyricsResultQuery : _query,
+      _SearchTab.videos => _videoSearchPerformed ? _videoTabQuery : _query,
+    };
+    final headerFetching = switch (_selectedTab) {
+      _SearchTab.music => _fetchingSongs,
+      _SearchTab.lyrics => _fetchingLyrics,
+      _SearchTab.videos => _fetchingVideos,
+    };
 
     return GlassScaffold(
       contentAwareBrightness: true,
@@ -410,18 +439,35 @@ class _SearchPageState extends State<SearchPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SearchResultsHeader(
-              query: _query,
-              fetching: _fetchingSongs,
+              query: headerQuery,
+              fetching: headerFetching,
               onBack: _resetToExplore,
             ),
-            const SizedBox(height: 12),
-            _SearchTabBar(
-              selected: _selectedTab,
-              onSelected: (tab) => setState(() => _selectedTab = tab),
+            const SizedBox(height: 14),
+            ValueListenableBuilder<String>(
+              valueListenable: liquidGlassQualitySetting,
+              builder: (context, qualityName, _) => GlassSegmentedControl(
+                segments: [
+                  for (final tab in _SearchTab.values)
+                    GlassSegment(label: tab.label, id: tab.name),
+                ],
+                selectedIndex: _selectedTab.index,
+                onSegmentSelected: (index) =>
+                    _selectTab(_SearchTab.values[index]),
+                height: 40,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                useOwnLayer: true,
+                quality: parseGlassQuality(qualityName),
+              ),
             ),
             if (_selectedTab == _SearchTab.videos) ...[
               const SizedBox(height: 12),
-              _buildVideoSearchField(context),
+              _buildScopedSearchField(
+                controller: _videoSearchController,
+                focusNode: _videoSearchFocusNode,
+                placeholder: 'Search YouTube videos',
+                onSubmitted: _submitVideoSearch,
+              ),
               if (_videoSearchPerformed) ...[
                 const SizedBox(height: 8),
                 Align(
@@ -441,27 +487,35 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ],
             ],
+            if (_selectedTab == _SearchTab.lyrics) ...[
+              const SizedBox(height: 12),
+              _buildScopedSearchField(
+                controller: _lyricsSearchController,
+                focusNode: _lyricsSearchFocusNode,
+                placeholder: 'Search lyrics by song or artist',
+                onSubmitted: _submitLyricsSearch,
+              ),
+            ],
             const SizedBox(height: 12),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: _hasResultsForSelectedTab
-                  ? _buildSearchResults(
-                      context,
-                      Theme.of(context).colorScheme.primary,
-                    )
-                  : _SearchResultsEmpty(
-                      query:
-                          _selectedTab == _SearchTab.videos &&
-                              _videoSearchPerformed
-                          ? _videoTabQuery
-                          : _query,
-                      fetching:
-                          _selectedTab == _SearchTab.videos &&
-                              _videoSearchPerformed
-                          ? _fetchingVideos
-                          : _fetchingSongs,
-                      scope: _selectedTab.scopeLabel,
-                    ),
+              child: switch (_selectedTab) {
+                _SearchTab.lyrics => _buildLyricsResults(context, primaryColor),
+                _SearchTab.music || _SearchTab.videos =>
+                  _hasResultsForSelectedTab
+                      ? _buildSearchResults(context, primaryColor)
+                      : _SearchResultsEmpty(
+                          query:
+                              _selectedTab == _SearchTab.videos &&
+                                  _videoSearchPerformed
+                              ? _videoTabQuery
+                              : _query,
+                          fetching: _selectedTab == _SearchTab.videos
+                              ? _fetchingVideos
+                              : _fetchingSongs,
+                          scope: _selectedTab.scopeLabel,
+                        ),
+              },
             ),
             const MiniPlayerBottomSpace(),
           ],
@@ -480,59 +534,356 @@ class _SearchPageState extends State<SearchPage> {
 
   bool get _hasResultsForSelectedTab {
     switch (_selectedTab) {
-      case _SearchTab.all:
-        return _hasResults;
-      case _SearchTab.songs:
-        return _songsSearchResult.isNotEmpty;
+      case _SearchTab.music:
+        return _songsSearchResult.isNotEmpty ||
+            _artistsSearchResult.isNotEmpty ||
+            _albumsSearchResult.isNotEmpty ||
+            _playlistsSearchResult.isNotEmpty ||
+            _radioStationsSearchResult.isNotEmpty;
+      case _SearchTab.lyrics:
+        return _lyricsSearchResult.isNotEmpty;
       case _SearchTab.videos:
         return _visibleVideoResults.isNotEmpty;
-      case _SearchTab.playlists:
-        return _albumsSearchResult.isNotEmpty ||
-            _playlistsSearchResult.isNotEmpty;
-      case _SearchTab.artists:
-        return _artistsSearchResult.isNotEmpty;
     }
   }
 
-  Widget _buildVideoSearchField(BuildContext context) {
+  /// Switches pane without clearing any pane's query or results.
+  void _selectTab(_SearchTab tab) {
+    if (tab == _selectedTab) return;
+    setState(() => _selectedTab = tab);
+
+    // Seed the Lyrics pane with the music query the first time it opens;
+    // afterwards the pane keeps its own query and results.
+    if (tab == _SearchTab.lyrics &&
+        !_lyricsSearchPerformed &&
+        _lyricsSearchController.text.trim().isEmpty) {
+      final seed = _query.trim();
+      if (seed.isNotEmpty) {
+        _lyricsSearchController.text = seed;
+        unawaited(_searchLyricsFor(seed));
+      }
+    }
+  }
+
+  Widget _buildScopedSearchField({
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required String placeholder,
+    required ValueChanged<String> onSubmitted,
+  }) {
     final isDark = CupertinoTheme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? CupertinoColors.white : const Color(0xFF1C1C1E);
     final hintColor = isDark
         ? CupertinoColors.white.withValues(alpha: 0.55)
         : const Color(0xFF8E8E93);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GlassSearchBar(
-          controller: _videoSearchController,
-          focusNode: _videoSearchFocusNode,
-          placeholder: 'Search YouTube videos',
-          onSubmitted: _submitVideoSearch,
-          useOwnLayer: true,
-          searchIconColor: hintColor,
-          clearIconColor: hintColor,
-          textStyle: TextStyle(color: textColor, fontSize: 15),
-          placeholderStyle: TextStyle(color: hintColor, fontSize: 15),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: _fetchingVideos,
-          builder: (context, loading, _) => AnimatedSize(
-            duration: const Duration(milliseconds: 160),
-            child: loading
-                ? const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Center(
-                      child: CupertinoTheme(
-                        data: CupertinoThemeData(brightness: Brightness.dark),
-                        child: CupertinoActivityIndicator(radius: 9),
-                      ),
+    return CupertinoSearchTextField(
+      controller: controller,
+      focusNode: focusNode,
+      placeholder: placeholder,
+      onSubmitted: onSubmitted,
+      style: TextStyle(color: textColor, fontSize: 15),
+      placeholderStyle: TextStyle(color: hintColor, fontSize: 15),
+      backgroundColor: isDark
+          ? CupertinoColors.white.withValues(alpha: 0.08)
+          : CupertinoColors.black.withValues(alpha: 0.045),
+      prefixIcon: Icon(CupertinoIcons.search, size: 18, color: hintColor),
+      suffixIcon: Icon(
+        CupertinoIcons.xmark_circle_fill,
+        size: 16,
+        color: hintColor,
+      ),
+    );
+  }
+
+  Future<void> _submitLyricsSearch(String rawQuery) async {
+    final query = rawQuery.trim();
+    _lyricsSearchFocusNode.unfocus();
+    if (query.isEmpty) {
+      _latestLyricsRequest++;
+      _fetchingLyrics.value = false;
+      setState(() {
+        _lyricsSearchResult = [];
+        _lyricsResultQuery = '';
+        _lyricsSearchPerformed = false;
+      });
+      return;
+    }
+    await _searchLyricsFor(query);
+  }
+
+  Future<void> _searchLyricsFor(String rawQuery) async {
+    final query = rawQuery.trim();
+    if (query.isEmpty) return;
+
+    final requestId = ++_latestLyricsRequest;
+    setState(() {
+      _lyricsResultQuery = query;
+      _lyricsSearchPerformed = true;
+      _lyricsSearchResult = [];
+    });
+    _fetchingLyrics.value = true;
+
+    try {
+      final results = await _lyricsManager.searchLyrics(query);
+      if (!mounted || requestId != _latestLyricsRequest) return;
+      setState(() => _lyricsSearchResult = results);
+    } catch (e, stackTrace) {
+      logger.log(
+        'Error searching lyrics catalogue',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      if (mounted && requestId == _latestLyricsRequest) {
+        _fetchingLyrics.value = false;
+      }
+    }
+  }
+
+  Widget _buildLyricsResults(BuildContext context, Color primaryColor) {
+    if (!_lyricsSearchPerformed) {
+      return _SearchResultsEmpty(
+        query: _query,
+        fetching: _fetchingLyrics,
+        scope: 'lyrics',
+      );
+    }
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: _fetchingLyrics,
+      builder: (context, loading, _) {
+        if (loading && _lyricsSearchResult.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: CupertinoTheme(
+                data: CupertinoThemeData(brightness: Brightness.dark),
+                child: CupertinoActivityIndicator(radius: 11),
+              ),
+            ),
+          );
+        }
+        if (_lyricsSearchResult.isEmpty) {
+          return _SearchResultsEmpty(
+            query: _lyricsResultQuery,
+            fetching: _fetchingLyrics,
+            scope: 'lyrics',
+          );
+        }
+
+        final isDark = CupertinoTheme.of(context).brightness == Brightness.dark;
+        final results = _lyricsSearchResult;
+        return Column(
+          key: ValueKey('lyrics-${_lyricsResultQuery}-${results.length}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTitle(
+              'Lyrics',
+              primaryColor,
+              icon: FluentIcons.text_quote_24_filled,
+            ),
+            for (var index = 0; index < results.length; index++)
+              _buildLyricsResultCard(
+                context,
+                results[index],
+                getItemBorderRadius(index, results.length),
+                isDark,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildLyricsResultCard(
+    BuildContext context,
+    LyricsSearchResult result,
+    BorderRadius borderRadius,
+    bool isDark,
+  ) {
+    final titleColor = isDark ? CupertinoColors.white : const Color(0xFF1C1C1E);
+    final subColor = isDark
+        ? CupertinoColors.white.withValues(alpha: 0.62)
+        : const Color(0xFF8E8E93);
+    final accent = Theme.of(context).colorScheme.primary;
+    final album = result.album;
+    final details = [
+      result.artist,
+      if (album != null && album.isNotEmpty) album,
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Material(
+          color: isDark
+              ? CupertinoColors.white.withValues(alpha: 0.06)
+              : CupertinoColors.white.withValues(alpha: 0.74),
+          child: InkWell(
+            onTap: () => _showLyricsPreview(result),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
                     ),
-                  )
-                : const SizedBox.shrink(),
+                    child: Icon(
+                      FluentIcons.text_quote_24_filled,
+                      size: 20,
+                      color: accent,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                result.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.2,
+                                  color: titleColor,
+                                ),
+                              ),
+                            ),
+                            if (result.isSynced) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  'Synced',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          details,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: subColor),
+                        ),
+                        if (result.preview.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            result.preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: subColor.withValues(alpha: 0.82),
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 14,
+                    color: subColor,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Future<void> _showLyricsPreview(LyricsSearchResult result) {
+    return GlassModalSheet.show<void>(
+      context: context,
+      detents: const {GlassSheetDetent.large},
+      settings: glassSheetSettings(context),
+      builder: (sheetContext) {
+        final labelColor = glassSheetLabelColor(sheetContext);
+        final subtitleColor = glassSheetSubtitleColor(sheetContext);
+        final album = result.album;
+        final details = [
+          result.artist,
+          if (album != null && album.isNotEmpty) album,
+          result.source,
+        ].join(' · ');
+
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  result.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    color: labelColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  details,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: subtitleColor),
+                ),
+                const SizedBox(height: 16),
+                Flexible(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: SelectableText(
+                      result.text.isEmpty
+                          ? 'No lyrics text available for this result.'
+                          : result.text,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.6,
+                        color: labelColor.withValues(alpha: 0.92),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -584,15 +935,11 @@ class _SearchPageState extends State<SearchPage> {
   Widget _buildSearchResults(BuildContext context, Color primaryColor) {
     final widgets = <Widget>[];
 
-    final showArtists =
-        _selectedTab == _SearchTab.all || _selectedTab == _SearchTab.artists;
-    final showSongs =
-        _selectedTab == _SearchTab.all || _selectedTab == _SearchTab.songs;
-    final showVideos =
-        _selectedTab == _SearchTab.all || _selectedTab == _SearchTab.videos;
-    final showPlaylists =
-        _selectedTab == _SearchTab.all || _selectedTab == _SearchTab.playlists;
-    final showRadio = _selectedTab == _SearchTab.all;
+    final showArtists = _selectedTab == _SearchTab.music;
+    final showSongs = _selectedTab == _SearchTab.music;
+    final showVideos = _selectedTab == _SearchTab.videos;
+    final showPlaylists = _selectedTab == _SearchTab.music;
+    final showRadio = _selectedTab == _SearchTab.music;
     final videoResults = _selectedTab == _SearchTab.videos
         ? _visibleVideoResults
         : _videosSearchResult;
@@ -1105,44 +1452,6 @@ class _SearchResultsHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Horizontally scrolling category chips under the search header.
-///
-/// Songs is preselected so the common case needs no extra tap; All keeps the
-/// old mixed page available without making it the default.
-class _SearchTabBar extends StatelessWidget {
-  const _SearchTabBar({required this.selected, required this.onSelected});
-
-  final _SearchTab selected;
-  final ValueChanged<_SearchTab> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: _SearchTab.values.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final tab = _SearchTab.values[index];
-          final isSelected = tab == selected;
-          return GlassChip(
-            label: tab.label,
-            selected: isSelected,
-            onTap: () => onSelected(tab),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            labelStyle: TextStyle(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          );
-        },
-      ),
     );
   }
 }

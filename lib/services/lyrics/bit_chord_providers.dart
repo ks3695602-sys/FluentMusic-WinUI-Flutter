@@ -201,6 +201,7 @@ Future<Lyrics?> fetchBetterLyrics(
   final source = portato ? 'BetterLyrics Portato' : 'BetterLyrics';
 
   try {
+    final videoId = track.videoId?.trim();
     final query = <String, String>{
       's': title,
       'a': artist,
@@ -208,17 +209,22 @@ Future<Lyrics?> fetchBetterLyrics(
         'al': track.album!.trim(),
       if (track.duration != null && track.duration!.inSeconds > 0)
         'd': track.duration!.inSeconds.toString(),
+      if (videoId != null && videoId.isNotEmpty) 'videoId': videoId,
     };
 
     final endpoints = portato
         ? const ['/qq/getLyrics']
-        : const ['/getLyrics', '/kugou/getLyrics'];
+        : const ['/getLyrics', '/ttml/getLyrics', '/kugou/getLyrics'];
     for (final endpoint in endpoints) {
       final response = await _get(
         httpClient,
         Uri.https('lyrics-api.boidu.dev', endpoint, query),
         timeout: timeout,
       );
+      // An uncached song needs a key that is not issued to apps. Treat it as
+      // an ordinary miss and let the remaining endpoints (kugou needs no key)
+      // and the rest of the lyrics chain try.
+      if (response.statusCode == 401) continue;
       if (response.statusCode != 200) continue;
       final body = utf8.decode(response.bodyBytes, allowMalformed: true);
       final decoded = _decodeJson(body);

@@ -4,6 +4,11 @@ import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Updates time labels at media-second boundaries between engine reports.
+///
+/// The audio engine reports its position roughly once a second. Recomputing the
+/// label only from those reports leaves it frozen between ticks, so while
+/// playing this widget anchors on the newest report and advances the label
+/// locally with a wall clock (honouring [PlaybackState.speed]).
 class PlaybackTimeBuilder extends StatefulWidget {
   const PlaybackTimeBuilder({
     super.key,
@@ -31,10 +36,58 @@ class _PlaybackTimeBuilderState extends State<PlaybackTimeBuilder>
   bool _visible = false;
   bool _foreground = true;
 
+  DateTime? _anchorWall;
+  Duration _anchorPosition = Duration.zero;
+  bool _anchored = false;
+
   bool _playing(PlaybackState? state) =>
       state != null &&
       state.playing &&
       state.processingState == AudioProcessingState.ready;
+
+  bool _validSpeed(double speed) => speed.isFinite && speed > 0;
+
+  Duration _clamp(Duration position) {
+    var value = position;
+    if (value < Duration.zero) value = Duration.zero;
+    if (widget.duration > Duration.zero && value > widget.duration) {
+      value = widget.duration;
+    }
+    return value;
+  }
+
+  /// The freshest engine position. `widget.position` now comes from the live
+  /// position stream; [PlaybackState.updatePosition] only changes when an
+  /// event is published, so it is the fallback, not the preference.
+  Duration _enginePosition() => _clamp(widget.position);
+
+  /// The position to display right now: preview, engine, or local interpolation.
+  Duration _effectivePosition() {
+    final preview = widget.preview;
+    if (preview != null) return _clamp(preview);
+
+    final playback = widget.playback;
+    final speed = playback?.speed ?? 1.0;
+    if (!_anchored || !_playing(playback) || !_validSpeed(speed)) {
+      return _enginePosition();
+    }
+
+    final wall = _anchorWall;
+    if (wall == null) return _anchorPosition;
+    final elapsed = DateTime.now().difference(wall);
+    if (elapsed <= Duration.zero) return _anchorPosition;
+
+    return _clamp(
+      _anchorPosition +
+          Duration(microseconds: (elapsed.inMicroseconds * speed).round()),
+    );
+  }
+
+  void _anchor(Duration position) {
+    _anchorWall = DateTime.now();
+    _anchorPosition = _clamp(position);
+    _anchored = true;
+  }
 
   @override
   void initState() {
@@ -58,57 +111,93 @@ class _PlaybackTimeBuilderState extends State<PlaybackTimeBuilder>
   @override
   void didUpdateWidget(PlaybackTimeBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _sync(previous: oldWidget);
+    _sync();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = _isForeground(state);
+    if (!mounted) return;
     setState(_sync);
   }
 
-  void _sync({PlaybackTimeBuilder? previous}) {
+  /// Takes one engine report and either anchors on it or keeps the current
+  /// local interpolation. Only called outside the timer tick.
+  void _sync() {
     _timer?.cancel();
     _timer = null;
-    final playback = widget.playback;
-    var position = widget.preview ?? playback?.position ?? widget.position;
-    if (position < Duration.zero) position = Duration.zero;
-    if (widget.duration > Duration.zero && position > widget.duration) {
-      position = widget.duration;
-    }
-    final seconds = position.inSeconds;
-    // A late sample near a second boundary must not roll the clock back.
-    // Scrubbing, paused updates and larger position changes remain immediate.
-    final smallCorrection =
-        previous != null &&
-        widget.preview == null &&
-        previous.preview == null &&
-        _playing(playback) &&
-        _playing(previous.playback) &&
-        playback!.speed == previous.playback!.speed &&
-        (playback.position - previous.playback!.position).abs() <
-            const Duration(milliseconds: 500);
-    if (!smallCorrection || seconds >= _seconds) _seconds = seconds;
 
-    if (!_visible ||
-        !_foreground ||
-        widget.preview != null ||
-        !_playing(playback) ||
-        !playback!.speed.isFinite ||
-        playback.speed <= 0 ||
-        (widget.duration > Duration.zero && position >= widget.duration)) {
+    final preview = widget.preview;
+    if (preview != null) {
+      _anchored = false;
+      _anchorWall = null;
+      _seconds = _clamp(preview).inSeconds;
       return;
     }
-    final remaining =
-        Duration.microsecondsPerSecond -
+
+    final playback = widget.playback;
+    final speed = playback?.speed ?? 1.0;
+    if (!_playing(playback) || !_validSpeed(speed)) {
+      _anchored = false;
+      _anchorWall = null;
+      _seconds = _enginePosition().inSeconds;
+      return;
+    }
+
+    final report = _enginePosition();
+    var anchor = report;
+    if (_anchored) {
+      final shown = _effectivePosition();
+      final backwards = shown - report;
+      // Engine reports can lag the wall clock by a fraction of a second. Keep
+      // the label monotonic for that jitter, but accept real (large) seeks.
+      if (backwards > Duration.zero &&
+          backwards < const Duration(milliseconds: 1500)) {
+        anchor = shown;
+      }
+    }
+
+    _anchor(anchor);
+    _seconds = _effectivePosition().inSeconds;
+    _schedule(playback!);
+  }
+
+  bool _canTick(PlaybackState playback, Duration position) {
+    return _visible &&
+        _foreground &&
+        widget.preview == null &&
+        _playing(playback) &&
+        _validSpeed(playback.speed) &&
+        (widget.duration <= Duration.zero || position < widget.duration);
+  }
+
+  void _schedule(PlaybackState playback) {
+    final position = _effectivePosition();
+    if (!_canTick(playback, position)) return;
+
+    final withinSecond =
         position.inMicroseconds % Duration.microsecondsPerSecond;
-    final delay = Duration(microseconds: (remaining / playback.speed).ceil());
-    _timer = Timer(
-      delay < const Duration(milliseconds: 1)
-          ? const Duration(milliseconds: 1)
-          : delay,
-      () => setState(_sync),
-    );
+    final remaining = Duration.microsecondsPerSecond - withinSecond;
+    final delay = (remaining / playback.speed).ceil().clamp(1000, 1000000);
+    _timer = Timer(Duration(microseconds: delay), _onTick);
+  }
+
+  void _onTick() {
+    if (!mounted) return;
+    final playback = widget.playback;
+    if (playback == null) return;
+
+    final position = _effectivePosition();
+    if (!_canTick(playback, position)) {
+      _timer = null;
+      return;
+    }
+
+    final seconds = position.inSeconds;
+    if (seconds != _seconds) {
+      setState(() => _seconds = seconds);
+    }
+    _schedule(playback);
   }
 
   @override

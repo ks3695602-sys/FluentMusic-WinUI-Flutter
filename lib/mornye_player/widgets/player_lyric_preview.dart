@@ -3,16 +3,15 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:musify/mornye_player/controllers/player_metadata_controller.dart';
 import 'package:musify/mornye_player/l10n/l10n.dart';
 import 'package:musify/mornye_player/providers/lyrics_translation_provider.dart';
 import 'package:musify/mornye_player/providers/music_player_provider.dart';
 import 'package:musify/mornye_player/providers/settings_provider.dart';
 import 'package:musify/mornye_player/providers/song_lyrics_offset_provider.dart';
-import 'package:musify/mornye_player/providers/theme_provider.dart';
 import 'package:musify/mornye_player/theme/app_motion.dart';
 import 'package:musify/mornye_player/theme/mornye_theme.dart';
 import 'package:musify/mornye_player/utils/lyrics_parser.dart';
@@ -206,9 +205,7 @@ class _LyricPreviewLineState extends ConsumerState<_LyricPreviewLine> {
     final showTranslation = ref.watch(
       settingsProvider.select((settings) => settings.playerShowTranslation),
     );
-    final appOffsetMs = ref.watch(
-      themeProvider.select((theme) => theme.lyricsOffsetMs),
-    );
+    final appOffsetMs = ref.watch(appLyricsOffsetProvider);
     // The song is only known inside the builder below, which follows the
     // metadata; a change of any song's offset is rare.
     final songOffsets = ref.watch(songLyricsOffsetsProvider);
@@ -337,10 +334,8 @@ class _LyricPreviewLineState extends ConsumerState<_LyricPreviewLine> {
     final textColor = mornye
         ? colorScheme.onSurface.withValues(alpha: 0.88)
         : colorScheme.onSurfaceVariant;
-    final style = Theme.of(context).textTheme.bodyLarge!.copyWith(
-      fontWeight: FontWeight.w500,
-      color: textColor,
-    );
+    final style = Theme.of(context).textTheme.bodyLarge!
+        .copyWith(fontWeight: FontWeight.w500, color: textColor);
     final translated = line?.translation?.trim() ?? '';
     final text = line == null
         ? ''
