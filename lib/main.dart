@@ -39,6 +39,7 @@ import 'package:musify/localization/app_localizations.dart';
 import 'package:musify/mornye_player/l10n/l10n.dart' as mornye_l10n;
 import 'package:musify/services/account_service.dart';
 import 'package:musify/services/announcements/announcement_service.dart';
+import 'package:musify/services/app_info.dart';
 import 'package:musify/services/app_messenger.dart';
 import 'package:musify/services/updates/update_service.dart';
 import 'package:musify/widgets/updates/update_prompt.dart';
@@ -345,6 +346,7 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppInfo.load();
   try {
     await LiquidGlassWidgets.initialize(warmUpMode: GlassWarmUpMode.always);
     debugPrint('[LiquidGlass] Shader pipeline initialized successfully.');

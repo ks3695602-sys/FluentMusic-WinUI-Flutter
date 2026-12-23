@@ -385,9 +385,9 @@ class _StepperSideState extends State<_StepperSide> {
         onTapUp: (_) => widget.onTapUp(),
         onTapCancel: widget.onTapCancel,
         child: AnimatedScale(
-          scale: (widget.isPressed && widget.isEnabled) ? 0.88 : 1.0,
-          duration: const Duration(milliseconds: 80),
-          curve: Curves.easeOut,
+          scale: (widget.isPressed && widget.isEnabled) ? 1.06 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutBack,
           child: Center(
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 150),

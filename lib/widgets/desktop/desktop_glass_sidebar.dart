@@ -12,6 +12,7 @@ import 'package:flutter/material.dart' show Colors, Divider, Tooltip;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'package:musify/desktop/windows_window.dart';
+import 'package:musify/services/app_info.dart';
 
 class DesktopNavItem {
   const DesktopNavItem({
@@ -366,7 +367,7 @@ class _SidebarFooter extends StatelessWidget {
         children: [
           if (!collapsed)
             Text(
-              'v1.5.4',
+              AppInfo.versionLabel,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,

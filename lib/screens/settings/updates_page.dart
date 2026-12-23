@@ -13,6 +13,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'package:musify/screens/settings/settings_subpages.dart'
     show buildGlassBackButton, buildSubpageBackground;
+import 'package:musify/services/app_info.dart';
 import 'package:musify/services/updates/update_models.dart';
 import 'package:musify/services/updates/update_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';
@@ -29,7 +30,8 @@ class UpdatesSettingsPage extends StatefulWidget {
 class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
   bool _checking = false;
   bool _autoChecks = true;
-  String _currentVersion = '—';
+  String _currentVersion = AppInfo.version;
+  String _buildNumber = AppInfo.buildNumber;
   DateTime? _lastChecked;
 
   @override
@@ -38,7 +40,11 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
     _autoChecks = UpdateService.instance.autoChecksEnabled;
     _lastChecked = UpdateService.instance.lastCheckedAt;
     UpdateService.instance.currentVersion().then((version) {
-      if (mounted) setState(() => _currentVersion = version);
+      if (!mounted) return;
+      setState(() {
+        _currentVersion = version;
+        _buildNumber = AppInfo.buildNumber;
+      });
     });
   }
 
@@ -151,7 +157,7 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
                 icon: CupertinoIcons.tag_fill,
                 tint: const Color(0xFFFF3B30),
                 title: 'Current version',
-                subtitle: 'Build ${_currentVersion}+19',
+                subtitle: 'Build $_buildNumber · $_currentVersion',
                 trailing: Text(
                   'v$_currentVersion',
                   style: TextStyle(

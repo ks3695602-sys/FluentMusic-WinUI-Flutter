@@ -12,14 +12,15 @@
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
-    show Colors, Divider, InkWell, Material, Theme, showAboutDialog;
+    show Colors, Divider, InkWell, Material, Theme;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:musify/constants/version.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/screens/about_page.dart';
 import 'package:musify/screens/settings/account_page.dart';
 import 'package:musify/screens/settings/settings_subpages.dart';
 import 'package:musify/screens/settings/stream_diagnostics_page.dart';
 import 'package:musify/screens/settings/updates_page.dart';
+import 'package:musify/services/app_info.dart';
 import 'package:musify/widgets/chrome/fluent_page_header.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 
@@ -52,7 +53,8 @@ class SettingsPage extends StatelessWidget {
               pinned: true,
               delegate: FluentPageHeaderDelegate(
                 title: context.l10n?.settings ?? 'Settings',
-                subtitle: 'FluentMusic $appVersion · Liquid Glass edition',
+                subtitle:
+                    'FluentMusic ${AppInfo.version} · Liquid Glass edition',
                 isDark: isDark,
                 expandedExtent: 108,
                 actions: [
@@ -181,37 +183,15 @@ class SettingsPage extends StatelessWidget {
                         subtitle: 'Version, release notes and changelog',
                         icon: CupertinoIcons.arrow_down_circle_fill,
                         tint: const Color(0xFF30D158),
-                        badge: appVersion,
+                        badge: AppInfo.version,
                         onTap: () => open(const UpdatesSettingsPage()),
                       ),
                       _SettingsTile(
                         title: 'About',
-                        subtitle: 'App info, licenses and contributors',
+                        subtitle: 'App info, links, licenses and credits',
                         icon: CupertinoIcons.info_circle_fill,
                         tint: const Color(0xFF8E8E93),
-                        onTap: () => showAboutDialog(
-                          context: context,
-                          applicationName: 'FluentMusic',
-                          applicationVersion: appVersion,
-                          applicationLegalese: 'Liquid Glass edition',
-                          applicationIcon: Icon(
-                            CupertinoIcons.music_note_2,
-                            size: 42,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          children: [
-                            const SizedBox(height: 12),
-                            Text(
-                              'A calm, image-led music player with a liquid '
-                              'glass chrome. Built with Flutter.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.4,
-                                color: subtitleColor,
-                              ),
-                            ),
-                          ],
-                        ),
+                        onTap: () => open(const AboutPage()),
                       ),
                     ],
                   ),
@@ -219,7 +199,7 @@ class SettingsPage extends StatelessWidget {
                   const SizedBox(height: 4),
                   Center(
                     child: Text(
-                      'v$appVersion · built with an unhealthy amount of glass',
+                      'FluentMusic ${AppInfo.version} · Build ${AppInfo.buildNumber}',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,

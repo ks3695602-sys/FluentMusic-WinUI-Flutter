@@ -65,7 +65,7 @@ Future<Lyrics?> fetchFromBinimum(
       searchUri,
       headers: {
         'Accept': 'application/json',
-        'User-Agent': 'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-Flutter)',
+        'User-Agent': 'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter)',
       },
       timeout: _remainingTimeout(deadline, timeout),
     );
@@ -135,7 +135,7 @@ Future<Lyrics?> fetchFromBinimum(
       ttmlUri,
       headers: {
         'Accept': 'application/ttml+xml, application/xml, text/xml',
-        'User-Agent': 'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-Flutter)',
+        'User-Agent': 'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter)',
       },
       timeout: _remainingTimeout(deadline, timeout),
     );

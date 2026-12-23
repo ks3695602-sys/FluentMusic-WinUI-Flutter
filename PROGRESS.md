@@ -1,3 +1,5 @@
+> **Historical v1.4.0 ledger.** Active plan: `docs/MASTER_PLAN.md` · Resume card: `docs/SESSION_STATE.md`.
+
 # PROGRESS — FluentMusic v1.4.0
 **Live ledger. Update every 5 minutes. Append-only session log at bottom.**
 

@@ -320,7 +320,7 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                               liquidGlassQualitySetting.value,
                             ),
                             interactionBehavior: GlassInteractionBehavior.full,
-                            pressScale: 0.96,
+                            pressScale: 1.04,
                             // Dynamic tint OFF freezes the dock to the chosen
                             // colour; ON lets it sample the backdrop. The
                             // content-aware scope is off, so keep this tied to

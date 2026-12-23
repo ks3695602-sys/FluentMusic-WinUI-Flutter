@@ -31,7 +31,7 @@ import 'package:musify/services/lyrics/ttml_parser.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 const _userAgent =
-    'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-Flutter)';
+    'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter)';
 const _defaultTimeout = Duration(seconds: 7);
 
 final _timedLinePattern = RegExp(r'\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]');

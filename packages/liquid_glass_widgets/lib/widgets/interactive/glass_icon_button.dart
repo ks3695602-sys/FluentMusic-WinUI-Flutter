@@ -96,7 +96,7 @@ class GlassIconButton extends StatelessWidget {
     this.borderRadius = 12,
     this.glowColor,
     this.glowRadius = 20,
-    this.interactionScale = 0.95,
+    this.interactionScale = 1.05,
     this.useOwnLayer = false,
     this.settings,
     this.quality,

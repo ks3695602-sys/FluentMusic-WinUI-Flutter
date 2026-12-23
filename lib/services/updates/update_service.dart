@@ -9,22 +9,19 @@
 
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
-import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:musify/constants/version.dart';
+import 'package:musify/services/app_info.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/services/updates/update_models.dart';
 
-const String updateRepoOwner = 'ks3695602-sys';
-const String updateRepoName = 'FluentMusic-Flutter';
-const String updateLatestReleaseApi =
-    'https://api.github.com/repos/$updateRepoOwner/$updateRepoName/releases/latest';
+const String updateRepoOwner = appRepoOwner;
+const String updateRepoName = appRepoName;
 const String updateReleasesApi =
-    'https://api.github.com/repos/$updateRepoOwner/$updateRepoName/releases?per_page=10';
-const String updateReleasesPage =
-    'https://github.com/$updateRepoOwner/$updateRepoName/releases';
+    'https://api.github.com/repos/$updateRepoOwner/$updateRepoName/releases?per_page=20';
+const String updateReleasesPage = appReleasesUrl;
 const String updateHeroAsset =
     'assets/images/updates/fluentmusic-update-hero.webp';
 
@@ -46,23 +43,12 @@ class UpdateService {
 
   static final UpdateService instance = UpdateService._();
 
-  String? _cachedCurrentVersion;
-
   Box<dynamic>? get _box =>
       Hive.isBoxOpen('settings') ? Hive.box('settings') : null;
 
   Future<String> currentVersion() async {
-    final cached = _cachedCurrentVersion;
-    if (cached != null) return cached;
-    try {
-      final info = await PackageInfo.fromPlatform();
-      final value = info.version.isEmpty ? '0.0.0' : info.version;
-      _cachedCurrentVersion = value;
-      return value;
-    } catch (error) {
-      debugPrint('[Updates] Could not read package info: $error');
-      return '0.0.0';
-    }
+    await AppInfo.load();
+    return AppInfo.version;
   }
 
   bool get autoChecksEnabled {
@@ -146,7 +132,7 @@ class UpdateService {
     try {
       response = await http
           .get(
-            Uri.parse(updateLatestReleaseApi),
+            Uri.parse(updateReleasesApi),
             headers: const {
               'Accept': 'application/vnd.github+json',
               'X-GitHub-Api-Version': '2022-11-28',
@@ -180,11 +166,44 @@ class UpdateService {
     }
 
     final json = jsonDecode(response.body);
-    if (json is! Map<String, dynamic>) {
+    final releases = <UpdateRelease>[];
+    if (json is List) {
+      for (final item in json) {
+        if (item is Map<String, dynamic>) {
+          releases.add(UpdateRelease.fromJson(item));
+        }
+      }
+    } else if (json is Map<String, dynamic>) {
+      if (json['message'] != null && json['tag_name'] == null) {
+        throw UpdateCheckException(
+          'GitHub returned an error: ${json['message']}',
+        );
+      }
+      releases.add(UpdateRelease.fromJson(json));
+    } else {
       throw const UpdateCheckException('GitHub returned an unexpected reply.');
     }
 
-    final release = UpdateRelease.fromJson(json);
+    final candidates = releases
+        .where(isReleaseEligible)
+        .toList(growable: false);
+    if (candidates.isEmpty) {
+      throw const UpdateCheckException(
+        'No published release was found for this build.',
+      );
+    }
+
+    // Pick the highest eligible version rather than trusting order alone, so
+    // an interleaved Windows or older backport release can never win.
+    final release = candidates.reduce((best, next) {
+      final cmp = compareVersions(next.version, best.version);
+      if (cmp != 0) return cmp > 0 ? next : best;
+      final bestDate = best.publishedAt;
+      final nextDate = next.publishedAt;
+      if (bestDate == null || nextDate == null) return best;
+      return nextDate.isAfter(bestDate) ? next : best;
+    });
+
     final checkedAt = DateTime.now();
     final result = UpdateCheckResult(
       currentVersion: current,

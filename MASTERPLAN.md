@@ -1,3 +1,5 @@
+> **Historical v1.4.0 record.** Active plan: `docs/MASTER_PLAN.md` · Resume card: `docs/SESSION_STATE.md`.
+
 # FluentMusic v1.4.0 — MASTERPLAN
 **"All features first → ONE APK at the end"**
 Last updated: 2026-11-14 · Owner: user · Executor: Gemini via opencode · Reviewer: assistant

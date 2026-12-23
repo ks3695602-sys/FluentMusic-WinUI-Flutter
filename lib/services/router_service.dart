@@ -24,7 +24,6 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:material_ui/material_ui.dart' show LicensePage;
-import 'package:musify/constants/version.dart';
 import 'package:musify/screens/about_page.dart';
 import 'package:musify/screens/artist_page.dart';
 import 'package:musify/screens/bottom_navigation_page.dart';
@@ -39,6 +38,7 @@ import 'package:musify/screens/search_page.dart';
 import 'package:musify/screens/settings_page.dart';
 import 'package:musify/screens/time_machine_page.dart';
 import 'package:musify/screens/user_songs_page.dart';
+import 'package:musify/services/app_info.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/widgets/offline_search_placeholder.dart';
@@ -284,7 +284,7 @@ class NavigationManager {
                 pageBuilder: (context, state) => _pushPage(
                   child: LicensePage(
                     applicationName: 'FluentMusic',
-                    applicationVersion: appVersion,
+                    applicationVersion: AppInfo.version,
                   ),
                   state: state,
                 ),

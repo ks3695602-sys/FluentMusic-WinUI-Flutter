@@ -1,11 +1,13 @@
 # GEMINI.md — FluentMusic AI Rules
 
-Read this before touching code. Then read `MASTERPLAN.md` and `PROGRESS.md`.
+Read this before touching code. Then read the **current** plan and session card:
 
-## Read order
-1. `PROGRESS.md` → RESUME CARD → current phase
-2. `MASTERPLAN.md` → phase details
-3. `docs/GLASS_API.md` → real package signatures (never guess)
+- `docs/SESSION_STATE.md` → resume card, branch state, current phase checklist
+- `docs/MASTER_PLAN.md` → active WinUI-parity + calm-UI plan (W1–W13)
+- `docs/GLASS_API.md` → real package signatures (never guess)
+
+> Root `MASTERPLAN.md` and `PROGRESS.md` are historical v1.4.0 notes. They are
+> kept for reference only and no longer drive the active workstream.
 
 ## Commands
 ```powershell
@@ -14,6 +16,9 @@ git rev-parse --show-toplevel        # must be ...\FluentMusic-Flutter
 flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test
 ```
+If `flutter` is not on PATH, use the local SDK:
+`& 'C:\flutter\flutter\bin\flutter.bat' analyze --no-fatal-infos --no-fatal-warnings`
+and `& 'C:\flutter\flutter\bin\flutter.bat' test`.
 No local Flutter SDK? Use CI (`Analyze` job) as the gate. Never claim "works" without a green run.
 
 ## Hard rules

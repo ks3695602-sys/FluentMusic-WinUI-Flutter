@@ -68,7 +68,7 @@ class LyricsManager {
 
   static const _timeout = Duration(seconds: 8);
   static const _userAgent =
-      'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-Flutter)';
+      'FluentMusic (https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter)';
   static const _maxCacheEntries = 50;
   static const _hitTtl = Duration(hours: 6);
   static const _missTtl = Duration(minutes: 5);

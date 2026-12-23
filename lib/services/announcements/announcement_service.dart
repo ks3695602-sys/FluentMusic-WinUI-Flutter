@@ -12,10 +12,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:musify/constants/version.dart';
 import 'package:musify/services/settings_manager.dart';
 
 const String announcementUrl =
-    'https://raw.githubusercontent.com/ks3695602-sys/FluentMusic-Flutter/main/check.json';
+    'https://raw.githubusercontent.com/$appRepoOwner/$appRepoName/main/check.json';
 
 /// Reads only the optional announcement banner from `check.json`.
 ///

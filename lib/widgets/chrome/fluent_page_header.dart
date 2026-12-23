@@ -109,7 +109,7 @@ class FluentPageHeaderDelegate extends SliverPersistentHeaderDelegate {
       (_minExtent - _actionSize) / 2,
       eased,
     )!;
-    final scrimAlpha = (showBarTint ? 0.26 : 0.0) * eased;
+    final scrimAlpha = (showBarTint ? 0.22 : 0.0) * eased;
     final scrimColor = isDark
         ? const Color(0xFF000000)
         : const Color(0xFFF2F2F7);
@@ -179,21 +179,28 @@ class FluentPageHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
-        // Collapsed centre pill. It is purely informational, so interaction
-        // is suppressed while the glass still gives it the iOS 26 material.
+        // Collapsed centre pill. Span the full bar and pad symmetrically so
+        // the pill is optically centred on screen; the trailing actions are
+        // accounted for on both sides so the pill can never slide under them.
         Positioned(
-          left: horizontalInset,
-          right: trailingInset,
+          left: 0,
+          right: 0,
           bottom: (_minExtent - _pillHeight) / 2,
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: ExcludeFocus(
-                child: Opacity(
-                  opacity: pillOpacity,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 280),
-                      child: _GlassTitlePill(title: title, isDark: isDark),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal:
+                  horizontalInset + (actionsWidth > 0 ? actionsWidth + 12 : 0),
+            ),
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ExcludeFocus(
+                  child: Opacity(
+                    opacity: pillOpacity,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: _GlassTitlePill(title: title, isDark: isDark),
+                      ),
                     ),
                   ),
                 ),
@@ -215,7 +222,7 @@ class FluentPageHeaderDelegate extends SliverPersistentHeaderDelegate {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ProgressiveBlur(falloff: 1.1),
+        const ProgressiveBlur(maxSigma: 14),
         IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(

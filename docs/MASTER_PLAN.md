@@ -1,0 +1,255 @@
+# FluentMusic (Flutter / Android) — Master Plan
+
+> Durable source of truth for the current Flutter-only workstream.
+> Old root `MASTERPLAN.md` / `PROGRESS.md` are historical v1.4.0 notes — do not
+> treat them as the active plan. Resume card lives in `docs/SESSION_STATE.md`.
+>
+> Last updated: 2026-12-23
+
+## 1. Objective
+
+Bring the Flutter Android app to **WinUI 0.5.0 parity** plus a calm, premium
+Apple-like UI and the user-requested additions below.
+
+Scope rules:
+- Work **only** in `C:\Rough\Antigravity\FluentMusic-Flutter`.
+- The Windows app at `C:\Rough\Antigravity\FluentMusic-Windows` is a
+  **read-only reference** (assets, icon styles, `FeaturedCards.cs`,
+  `LyricsClient.cs`, etc.). Never edit it from this workstream.
+- Do not touch the pre-existing untracked `MainWindow.xaml` in this repo.
+- Screenshots the user shared are the ground truth for UI. They match
+  `feat/ios27-redesign` (shared glass header pill, new Library, bento Settings,
+  editorial Top Picks), not the old `main` tree. `feat/ios27-redesign` was merged
+  locally into `main` (`220aa79`) for that reason. Do not push until ready: pushing
+  `main` triggers `.github/workflows/build-apk.yml` and its release job, which can
+  overwrite an existing tag's release assets.
+
+## 2. Ground truth / branch state
+
+| Item | State |
+|---|---|
+| Working branch | `main` (local) |
+| HEAD | `220aa79` Merge branch `feat/ios27-redesign` (not pushed) |
+| Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
+| Remote `main` | `7600a3b` (unmerged docs commit before this work) |
+| Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
+| App version | `pubspec.yaml`: `1.5.7+21` |
+| Combined releases | `v1.5.7` latest stable (contains Android APK + Windows zip); `win-v0.5.0` is a Windows prerelease |
+
+## 3. User requirements (all must ship)
+
+1. **WinUI parity UI** matching the screenshots: shared glass header, editorial
+   Top Picks, bento Settings, Library/Search polish.
+2. **Real WinUI Top Picks / Moods artwork** instead of gradient/letter
+   placeholders.
+3. **Fix slow song loading** (warm < 1.5 s, cold < 3 s targets).
+4. **Android icon changer synced with Windows 18 icon styles**.
+5. **Cross-device control/settings sync** (library + settings, Android ↔ Windows).
+6. **Premium, calm, Apple-like UI** — no “vibecoded” look.
+7. **Real About section** with dynamic version, links, licenses/credits.
+8. **Hard 2-minute auto-update** checks (GitHub Releases).
+9. **`lrc.red` lyrics provider**.
+10. **Welcome / setup screen**.
+11. **In-player lyrics provider changer**.
+12. **Centered Home/header pill** and **balanced progressive blur**.
+13. **Liquid-glass press must bounce/enlarge, never shrink**.
+14. **Screenshot bug fixes** (only confirmed real bugs).
+15. Persist the plan durably in the repo (this file + `SESSION_STATE.md`).
+
+### Explicitly rejected as non-bugs (do NOT “fix”)
+
+These came from earlier screenshot claims and were confirmed not to be bugs:
+- Screenshots 1, 3, 4, 13, 14 claims.
+- Bottom bar opacity.
+- Mini-player placement.
+- Settings UI / mini-player / bottom-bar designs.
+- Home content header looking “cut” (the user had scrolled).
+
+## 4. Workstreams
+
+### W1 — App identity, dynamic version, About (Phase 1)
+- Add `AppInfo` service using `package_info_plus`, with build-time fallback
+  constants in `lib/constants/version.dart` (`appVersion`, `appBuildNumber`).
+- Load `AppInfo` before `runApp` in `lib/main.dart`.
+- Replace stale version strings (`1.5.4`, `+19`, `1.4.0`, “Liquid Glass 1.16”)
+  in Settings, Updates, About, router license page, desktop sidebar.
+- Replace the generic `showAboutDialog` with the real `AboutPage`; add a glass
+  back button, dynamic version/build, combined repo link, releases link,
+  licenses entry, and credits (Musify + liquid_glass_widgets).
+- Update combined repo URLs to `FluentMusic-WinUI-Flutter`.
+
+Acceptance: no hardcoded stale version/build numbers in UI; About opens from
+Settings and routes; analyzer clean.
+
+### W2 — Updates (Phase 1 + Phase 3)
+Phase 1:
+- Point update API/page URLs at `FluentMusic-WinUI-Flutter`.
+- Fetch `/releases?per_page=20`, **ignore prereleases/drafts** and Windows-only
+  `win-*` tags for Android.
+- Fix `selectAsset` so Android never falls back to a Windows/non-APK asset
+  (return `null` → release page URL when no APK exists).
+- Use `AppInfo` for current version/build.
+- Unit tests for version compare, prerelease eligibility, and asset selection.
+
+Phase 3 (pending):
+- **Hard 2-minute auto-update**: periodic check timer every 2 minutes while
+  online/resumed, short cache TTL (2 min), prompt cooldown rules, respect
+  auto-check toggle; make Updates page copy match actual cadence.
+- Optional in-app APK download/install flow with checksum verification where
+  possible; keep external GitHub link fallback.
+
+Acceptance: release list shows stable Android release, never a Windows
+prerelease; update check works from the combined repo; tests cover selection.
+
+### W3 — Liquid-glass press motion (Phase 1)
+Root cause: app and vendored defaults shrink on press:
+- `lib/screens/bottom_navigation_page.dart`: `pressScale: 0.96`.
+- `packages/liquid_glass_widgets/lib/widgets/interactive/glass_icon_button.dart`:
+  default `interactionScale = 0.95`.
+- `glass_stepper.dart`: pressed scale `0.88`.
+- `glass_swipe_actions.dart`: pressed action scale `0.92`.
+Fix: press should **bounce/enlarge** (e.g. 1.04–1.06) with spring overshoot;
+never shrink. `MornyeGlassPress` already swells and springs — keep as-is.
+
+Acceptance: dock, header icon buttons, icon buttons app-wide, stepper and swipe
+actions grow on press; no shrink transforms introduced.
+
+### W4 — Header pill centering + balanced progressive blur (Phase 1)
+Root cause: `FluentPageHeaderDelegate` positioned the collapsed pill with
+`left: horizontalInset, right: trailingInset`, shifting its center left by half
+the action width.
+Fix: position the pill full-width (`left: 0, right: 0`), center it, and apply
+symmetric horizontal padding/max-width so it truly centers on screen while
+never overlapping trailing actions.
+Blur balance: header `ProgressiveBlur` currently uses default `maxSigma: 18`
+with `falloff: 1.1` (spreads heavy blur too deep). Reduce to a lighter balanced
+value (e.g. `maxSigma: 14`, `falloff: 1.2`) and keep scrim subtle; verify over
+artwork in dark/light.
+
+Acceptance: pill centered on all top-level tabs; actions still tappable; blur
+frosts status bar without muddying content.
+
+### W5 — Song loading speed (Phase 2)
+Current slow chain: sequential URL cache (3 h) → `ytMusicPlaybackService`
+`tryResolveStreamUrl` → `ZenStreamResolver` (3 clients × 4 s, 8 s budget) →
+13-client ladder × 5 s with 1 MB boundary probe + PO token (8 s mint / 45 s
+init / 9 s budget, 5 min failure TTL / headless WebView) → `SourceRegistry` →
+Cobalt 15 s; preload concurrency 2.
+Targets: **warm < 1.5 s, cold < 3 s**.
+Plan: profile stage timings; parallelize resolver races with hedged timeouts;
+increase preload concurrency for next track; cache successful stream URLs
+(PO-token aware) with sane TTL; skip expensive probes when not needed; remove
+headless WebView from hot path when a cached PO token exists; add timeout
+fallbacks; measure before/after with diagnostics page/logs.
+
+### W6 — Real Top Picks / Moods assets (Phase 2)
+Replace gradient/letter monogram placeholders in `lib/widgets/top_picks/` with
+real WinUI art from:
+- `C:\Rough\Antigravity\FluentMusic-Windows\src\FluentMusic\Assets\Cards\TopPicks\`
+  (`replay-26.jpg`, `new-music.jpg`, `heavy-rotation.jpg`,
+  `discovery-station.jpg`, `your-station.jpg`, `energy-mix.jpg`,
+  `pritam-station.jpg`)
+- `...\Assets\Cards\Moods\` (`energy.png`, `relax.png`, `feeling-blue.png`,
+  `feel-good.png`, `focus.png`, `heartbreak.png`, `on-repeat.png`)
+- Reference mapping: `Helpers\FeaturedCards.cs`.
+Copy assets into Flutter `assets/` (declare in `pubspec.yaml`), keep real song
+picks interleaved, provide graceful fallback when a local asset is missing.
+
+### W7 — Lyrics: `lrc.red` + in-player provider changer (Phase 2)
+- Add provider `lrc_red` modeled on Windows
+  `FluentMusic.Core\Lyrics\LyricsClient.cs`: Deezer search/track → ISRC →
+  `https://lrc.red/s/{isrc}.ttml` then `.lrc`.
+- Default order: `[lrc_red, youlyplus, betterlyrics, lrclib]`; fetch providers
+  in parallel and rank results.
+- In-player provider changer: let user pick/override lyrics provider from the
+  player without leaving playback; persist preference; re-fetch/refresh.
+- Keep existing word-sync/time-offset features working.
+
+### W8 — Android icon changer + 18 styles (Phase 2)
+Mirror the 18 Windows icon style IDs:
+`clear-glass`, `dark-graphite`, `dark-round`, `default-dark`, `default-flat`,
+`default-liquid`, `liquid-glass-dark`, `liquid-glass-orb`, `monochrome`,
+`neon-amber`, `neon-cyan`, `neon-green`, `neon-purple`, `neon-red`,
+`tinted-amber`, `tinted-blue`, `tinted-green`, `tinted-purple`.
+Source art: `FluentMusic-Windows\src\FluentMusic\Assets\Icons\` and
+`C:\Rough\Antigravity\Fluentmusic icons\`. Implement Android dynamic launcher
+icon switching (activity-alias per style or equivalent) with picker UI in
+Settings, preview, persistence, and fallback to default.
+
+### W9 — Cross-device sync (Phase 3)
+Current state: Supabase configured only via `--dart-define` (release lacks
+keys); Windows has no cloud sync, only `AndroidBackup.cs` zip backup
+(`fluentmusic-backup` / `koda-backup`).
+Plan: define shared sync schema for library + user settings; make keys
+available in release config safely; support local export/import zip matching
+Windows backup; merge rules (union by id, local wins; settings last-write-wins
+with device timestamps); optional account remains non-blocking (guest works
+100%).
+
+### W10 — Premium calm UI pass (Phase 2)
+- Audit surfaces, spacing, typography, color, motion; remove leftover “vibecoded”
+  gradients/cyan/purple or jokey copy; keep glass only on chrome.
+- Align defaults with plan: `ShowsVideos = true`; lyrics font size 28 with clamp
+  14–32.
+- Polish Settings bento, Home shelves, Library, Search, player menu transitions.
+- Respect reduced-motion; keep press bounce subtle for calm feel.
+
+### W11 — Welcome / setup screen (Phase 3)
+First-run onboarding: calm welcome, optional account sign-in/skip (local-first),
+language/region, theme/glass quality, notification/update preferences, then enter
+Home. Persist completion flag; never block existing users.
+
+### W12 — Confirmed screenshot / UX bug fixes
+Only real bugs found in verification; do not re-litigate rejected items above.
+Track each real bug in `SESSION_STATE.md` with repro + fix commit.
+
+### W13 — Release, CI, docs
+- Gate every phase with `flutter analyze --no-fatal-infos --no-fatal-warnings`
+  and `flutter test` using the local SDK.
+- Do not push `main` until release assets are protected/ready (push triggers
+  `build-apk.yml` release job and may overwrite `v1.5.7` assets).
+- Keep README/docs screenshots consistent with the merged redesign.
+- Update user-facing docs for new features (About, updates cadence, lrc.red,
+  icon styles, sync, welcome).
+
+## 5. Phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | In progress |
+| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Pending |
+| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, remaining W12/W13 | Pending |
+
+## 6. Acceptance criteria (global)
+
+- UI matches the user's screenshots (shared glass header, editorial Home,
+  Library, bento Settings, player menu) without regressing existing playback,
+  lyrics sync, offline mode, Android Auto, or desktop Flutter support.
+- Liquid-glass controls enlarge/spring on press; no default shrink presses.
+- Header pill is optically centered; progressive blur is balanced and readable
+  in dark/light.
+- Top Picks/Moods use real WinUI art.
+- Song load meets warm < 1.5 s / cold < 3 s targets in diagnostics.
+- Update service reads stable Android release from combined repo, never picks
+  Windows prerelease/assets, and checks on the 2-minute cadence in Phase 3.
+- `lrc.red` present and in-player provider change works.
+- Android icon changer includes all 18 Windows style IDs.
+- About shows live version/build from `package_info_plus` and working links.
+- Cross-device sync is optional and never blocks guest/local usage.
+- `flutter analyze --no-fatal-infos --no-fatal-warnings` and `flutter test` pass
+  before each milestone.
+
+## 7. Risks / guardrails
+
+- **Release overwrite risk**: pushing `main` triggers `build-apk.yml` which may
+  update an existing release tag derived from pubspec (`1.5.7`). Confirm with user
+  before pushing or bump version/protect release first.
+- **Vendored package edits**: `packages/liquid_glass_widgets` is in-repo; keep
+  patches minimal and documented; never guess `Glass*` APIs without checking
+  source or `docs/GLASS_API.md`.
+- **Windows reference only**: copy assets/patterns from Windows repo, never edit
+  it; never touch untracked `MainWindow.xaml`.
+- **Test isolation**: use isolated profiles (`usesRoot:false`) and only `fm-*`
+  test processes; never kill user processes.
+- **Local SDK**: `flutter` is not on PATH; use `C:\flutter\flutter\bin\flutter.bat`.
+- **No network assumptions**: updates/lyrics/streams need offline-safe fallbacks.

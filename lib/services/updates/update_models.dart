@@ -53,6 +53,7 @@ class UpdateRelease {
     required this.publishedAt,
     required this.assets,
     this.prerelease = false,
+    this.draft = false,
   });
 
   factory UpdateRelease.fromJson(Map<String, dynamic> json) {
@@ -68,6 +69,7 @@ class UpdateRelease {
       publishedAt: DateTime.tryParse(json['published_at']?.toString() ?? '')
           ?.toUtc(),
       prerelease: json['prerelease'] == true,
+      draft: json['draft'] == true,
       assets: (json['assets'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(UpdateAsset.fromJson)
@@ -85,6 +87,7 @@ class UpdateRelease {
       'html_url': pageUrl,
       'published_at': publishedAt?.toIso8601String(),
       'prerelease': prerelease,
+      'draft': draft,
       'assets': [
         for (final asset in assets)
           {
@@ -105,6 +108,7 @@ class UpdateRelease {
   final DateTime? publishedAt;
   final List<UpdateAsset> assets;
   final bool prerelease;
+  final bool draft;
 }
 
 /// Result of one update check.
@@ -193,17 +197,58 @@ class _ParsedVersion implements Comparable<_ParsedVersion> {
   }
 }
 
+/// Whether [release] is a published stable build for the current platform.
+///
+/// The combined repository hosts both Android releases (`v1.5.7`) and Windows
+/// prereleases (`win-v0.5.0`). Prereleases, drafts and platform-specific tags
+/// for another platform must never be offered as an app update.
+bool isReleaseEligible(UpdateRelease release, {bool? android, bool? windows}) {
+  if (release.prerelease || release.draft) return false;
+
+  final platformWindows =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  final isAndroid =
+      android ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+  final isWindows = windows ?? (!isAndroid && platformWindows);
+
+  final tag = release.tagName.toLowerCase();
+  final isWindowsTag =
+      tag.startsWith('win-') ||
+      tag.startsWith('windows-') ||
+      tag.startsWith('winui-');
+  final isAndroidTag = tag.startsWith('android-');
+
+  if (isAndroid) {
+    if (isWindowsTag) return false;
+    final asset = selectAsset(release, android: true, windows: false);
+    return asset != null && asset.name.toLowerCase().endsWith('.apk');
+  }
+
+  if (isWindows) {
+    if (isAndroidTag) return false;
+    final asset = selectAsset(release, android: false, windows: true);
+    return asset != null && asset.name.toLowerCase().endsWith('.zip');
+  }
+
+  return true;
+}
+
 /// Picks the best asset for the current platform. Kept pure so it can be
 /// unit tested without touching platform channels.
+///
+/// Returns `null` when the release has no asset for the target platform so
+/// callers fall back to the release page URL instead of downloading a build
+/// meant for another platform (e.g. a Windows zip on Android).
 UpdateAsset? selectAsset(
   UpdateRelease release, {
   bool? android,
   bool? windows,
 }) {
+  final platformWindows =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   final isAndroid =
       android ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
-  final isWindows =
-      windows ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows);
+  final isWindows = windows ?? (!isAndroid && platformWindows);
 
   bool nameHas(UpdateAsset asset, List<String> needles) {
     final name = asset.name.toLowerCase();
@@ -220,6 +265,8 @@ UpdateAsset? selectAsset(
     for (final asset in release.assets) {
       if (nameHas(asset, ['.apk'])) return asset;
     }
+    // Never fall through to a non-APK asset on Android.
+    return null;
   }
 
   if (isWindows) {
@@ -227,8 +274,12 @@ UpdateAsset? selectAsset(
       if (nameHas(asset, ['windows', 'x64', '.zip'])) return asset;
     }
     for (final asset in release.assets) {
+      if (nameHas(asset, ['win', 'x64', '.zip'])) return asset;
+    }
+    for (final asset in release.assets) {
       if (nameHas(asset, ['windows', '.zip'])) return asset;
     }
+    return null;
   }
 
   for (final asset in release.assets) {

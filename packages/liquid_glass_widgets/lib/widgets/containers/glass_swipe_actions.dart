@@ -1307,7 +1307,7 @@ class _GlassSwipeActionButtonState extends State<_GlassSwipeActionButton> {
 
     final double baseScale = progress.clamp(0.0, 1.0);
     final double fullSwipeScale = widget.isFullSwipe ? 1.08 : 1.0;
-    final double pressScale = _isPressed ? 0.92 : 1.0;
+    final double pressScale = _isPressed ? 1.04 : 1.0;
     final double effectiveScale = baseScale * fullSwipeScale * pressScale;
     final double effectiveOpacity = (progress * 1.05).clamp(0.0, 1.0);
 
