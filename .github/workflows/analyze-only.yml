@@ -50,6 +50,12 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Install Linux native-asset build deps
+        # cnativeapi's build hook (pulled in transitively) compiles a C++
+        # library against GTK 3, X11 and Xi when `flutter test` builds native
+        # assets on the Linux host.
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+
       - name: Flutter version
         run: flutter --version
 
