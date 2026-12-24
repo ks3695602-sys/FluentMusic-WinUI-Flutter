@@ -41,6 +41,7 @@ import 'package:musify/services/account_service.dart';
 import 'package:musify/services/announcements/announcement_service.dart';
 import 'package:musify/services/app_info.dart';
 import 'package:musify/services/app_messenger.dart';
+import 'package:musify/services/updates/update_cadence.dart';
 import 'package:musify/services/updates/update_service.dart';
 import 'package:musify/widgets/updates/update_prompt.dart';
 import 'package:musify/services/ytmusic_auth_service.dart';
@@ -104,6 +105,10 @@ class Musify extends StatefulWidget {
 
 class _MusifyState extends State<Musify> with WidgetsBindingObserver {
   bool _keyboardVisible = false;
+  Timer? _updateTimer;
+  DateTime? _lastUpdateAttemptAt;
+  bool _updateCheckInFlight = false;
+  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
 
   void changeSettings({
     ThemeMode? newThemeMode,
@@ -182,19 +187,52 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
       );
     }
 
-    if (!isFdroidBuild && UpdateService.instance.autoChecksEnabled) {
-      SchedulerBinding.instance.addPostFrameCallback((_) async {
-        if (offlineMode.value) return;
-        try {
-          final result = await UpdateService.instance.checkForUpdates();
-          if (!mounted || !result.updateAvailable) return;
-          if (!UpdateService.instance.shouldPrompt(result)) return;
-          await UpdatePrompt.show(NavigationManager().context, result);
-        } catch (_) {
-          // Background checks stay silent; the Updates settings page reports
-          // failures when the user asks for them explicitly.
-        }
+    if (!isFdroidBuild) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startAutoUpdateChecks();
       });
+    }
+  }
+
+  /// Starts the 2-minute update timer and runs a check right away if due.
+  void _startAutoUpdateChecks() {
+    _updateTimer?.cancel();
+    if (isFdroidBuild) return;
+    _updateTimer = Timer.periodic(kUpdateCheckInterval, (_) {
+      unawaited(_maybeCheckForUpdates());
+    });
+    unawaited(_maybeCheckForUpdates());
+  }
+
+  void _stopAutoUpdateChecks() {
+    _updateTimer?.cancel();
+    _updateTimer = null;
+  }
+
+  Future<void> _maybeCheckForUpdates() async {
+    if (_updateCheckInFlight) return;
+    if (!shouldRunAutoUpdateCheck(
+      autoChecksEnabled: UpdateService.instance.autoChecksEnabled,
+      offline: offlineMode.value,
+      fdroidBuild: isFdroidBuild,
+      appResumed: _lifecycleState == AppLifecycleState.resumed,
+      lastAttemptAt: _lastUpdateAttemptAt,
+    )) {
+      return;
+    }
+
+    _updateCheckInFlight = true;
+    _lastUpdateAttemptAt = DateTime.now();
+    try {
+      final result = await UpdateService.instance.checkForUpdates();
+      if (!mounted || !result.updateAvailable) return;
+      if (!UpdateService.instance.shouldPrompt(result)) return;
+      await UpdatePrompt.show(NavigationManager().context, result);
+    } catch (_) {
+      // Background checks stay silent; the Updates settings page reports
+      // failures when the user asks for them explicitly.
+    } finally {
+      _updateCheckInFlight = false;
     }
   }
 
@@ -226,8 +264,17 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.resumed && isMobilePlatform) {
-      unawaited(_setImmersiveSystemUi());
+    _lifecycleState = state;
+    if (state == AppLifecycleState.resumed) {
+      if (isMobilePlatform) unawaited(_setImmersiveSystemUi());
+      // Resume the automatic update cadence once the app is back in front.
+      if (!isFdroidBuild && _updateTimer == null) {
+        _startAutoUpdateChecks();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _stopAutoUpdateChecks();
     }
     // Persist listening stats when the app leaves the foreground. This is the
     // reliable moment to snapshot and flush: unlike widget dispose, these
@@ -246,6 +293,7 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopAutoUpdateChecks();
     offlineMode.removeListener(_onOfflineModeChanged);
 
     unawaited(linuxMediaControls?.dispose());

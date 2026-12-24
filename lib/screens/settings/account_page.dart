@@ -133,13 +133,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     final title = session?.name.trim().isNotEmpty == true
         ? session!.name.trim()
         : session == null
-            ? 'Your library, your rules'
-            : 'Listener';
+        ? 'Your library, your rules'
+        : 'Listener';
     final subtitle = session?.isLocal == true
         ? 'Local profile · private mode'
         : session?.email.isNotEmpty == true
-            ? session!.email
-            : 'No account needed · everything works offline';
+        ? session!.email
+        : 'No account needed · everything works offline';
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -225,8 +225,8 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                     session == null
                         ? 'OPTIONAL ACCOUNT'
                         : session.isLocal
-                            ? 'LOCAL PROFILE'
-                            : 'CLOUD SYNC',
+                        ? 'LOCAL PROFILE'
+                        : 'CLOUD SYNC',
                     style: const TextStyle(
                       color: CupertinoColors.white,
                       fontSize: 10,
@@ -286,8 +286,8 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                     onPressed: _busy
                         ? null
                         : () => _run(
-                              () => accountService.signInLocal(_name.text),
-                            ),
+                            () => accountService.signInLocal(_name.text),
+                          ),
                     child: _busy
                         ? const CupertinoActivityIndicator(
                             color: CupertinoColors.white,
@@ -345,8 +345,9 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                       'Cloud sync is not configured in this build. Export and '
                       'import still work, and no key is ever stored on device.',
                       style: TextStyle(
-                        color:
-                            isDark ? Colors.white70 : const Color(0xFF636366),
+                        color: isDark
+                            ? Colors.white70
+                            : const Color(0xFF636366),
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -386,9 +387,7 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                     minimumSize: const Size(36, 36),
                     onPressed: () => setState(() => _obscure = !_obscure),
                     child: Icon(
-                      _obscure
-                          ? CupertinoIcons.eye
-                          : CupertinoIcons.eye_slash,
+                      _obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
                       size: 18,
                       color: isDark ? Colors.white54 : const Color(0xFF8E8E93),
                     ),
@@ -403,11 +402,11 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                     onPressed: _busy
                         ? null
                         : () => _run(
-                              () => accountService.signIn(
-                                email: _email.text,
-                                password: _password.text,
-                              ),
+                            () => accountService.signIn(
+                              email: _email.text,
+                              password: _password.text,
                             ),
+                          ),
                     child: _busy
                         ? const CupertinoActivityIndicator(
                             color: CupertinoColors.white,
@@ -424,12 +423,12 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                   onPressed: _busy
                       ? null
                       : () => _run(
-                            () => accountService.signUp(
-                              name: _name.text,
-                              email: _email.text,
-                              password: _password.text,
-                            ),
+                          () => accountService.signUp(
+                            name: _name.text,
+                            email: _email.text,
+                            password: _password.text,
                           ),
+                        ),
                   child: Text(
                     'New here? Create an account',
                     style: TextStyle(
@@ -455,58 +454,58 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     return <Widget>[
       if (!session.isLocal)
         _section(
-        'SYNC',
-        isDark,
-        children: <Widget>[
-          GlassListTile(
-            leading: const Icon(
-              CupertinoIcons.arrow_2_circlepath,
-              color: Color(0xFF0A84FF),
+          'SYNC',
+          isDark,
+          children: <Widget>[
+            GlassListTile(
+              leading: const Icon(
+                CupertinoIcons.arrow_2_circlepath,
+                color: Color(0xFF0A84FF),
+              ),
+              title: Text(
+                'Sync now',
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+                ),
+              ),
+              subtitle: Text(
+                _lastSyncLabel(),
+                style: TextStyle(
+                  color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
+                  fontSize: 12,
+                ),
+              ),
+              trailing: GlassListTile.chevron,
+              onTap: _busy ? null : () => _runSync(() => syncService.syncNow()),
             ),
-            title: Text(
-              'Sync now',
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+            GlassListTile(
+              leading: const Icon(
+                CupertinoIcons.clock,
+                color: Color(0xFF30D158),
+              ),
+              title: Text(
+                'Auto-sync',
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF1C1C1E),
+                ),
+              ),
+              subtitle: Text(
+                'Merge quietly when the app opens',
+                style: TextStyle(
+                  color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
+                  fontSize: 12,
+                ),
+              ),
+              trailing: CupertinoSwitch(
+                value: syncService.autoSyncEnabled,
+                onChanged: (value) async {
+                  await syncService.setAutoSyncEnabled(value);
+                  if (mounted) setState(() {});
+                },
               ),
             ),
-            subtitle: Text(
-              _lastSyncLabel(),
-              style: TextStyle(
-                color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
-                fontSize: 12,
-              ),
-            ),
-            trailing: GlassListTile.chevron,
-            onTap: _busy ? null : () => _runSync(() => syncService.syncNow()),
-          ),
-          GlassListTile(
-            leading: const Icon(
-              CupertinoIcons.clock,
-              color: Color(0xFF30D158),
-            ),
-            title: Text(
-              'Auto-sync',
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF1C1C1E),
-              ),
-            ),
-            subtitle: Text(
-              'Merge quietly when the app opens',
-              style: TextStyle(
-                color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
-                fontSize: 12,
-              ),
-            ),
-            trailing: CupertinoSwitch(
-              value: syncService.autoSyncEnabled,
-              onChanged: (value) async {
-                await syncService.setAutoSyncEnabled(value);
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
       if (session.isLocal) ...<Widget>[
         const SizedBox(height: 14),
         _section(
@@ -518,9 +517,9 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
               child: Text(
                 CloudSyncConfig.isConfigured
                     ? 'You are on a local profile. Sign in below to sync the '
-                        'same library across devices.'
+                          'same library across devices.'
                     : 'This build has no cloud keys, so the local profile stays '
-                        'local. Export a JSON backup to move devices.',
+                          'local. Export a JSON backup to move devices.',
                 style: TextStyle(
                   color: isDark ? Colors.white70 : const Color(0xFF636366),
                   fontSize: 13,
@@ -582,13 +581,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             color: Color(0xFF0A84FF),
           ),
           title: Text(
-            'Export library JSON',
+            'Export library backup',
             style: TextStyle(
               color: isDark ? Colors.white : const Color(0xFF1C1C1E),
             ),
           ),
           subtitle: Text(
-            'Portable snapshot · playlists + liked songs',
+            'Zip for Android + Windows · library + settings',
             style: TextStyle(
               color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
               fontSize: 12,
@@ -603,13 +602,13 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
             color: Color(0xFF30D158),
           ),
           title: Text(
-            'Import library JSON',
+            'Import library backup',
             style: TextStyle(
               color: isDark ? Colors.white : const Color(0xFF1C1C1E),
             ),
           ),
           subtitle: Text(
-            'Merge a snapshot from another device',
+            'Merge a .zip or .json backup from another device',
             style: TextStyle(
               color: isDark ? Colors.white60 : const Color(0xFF8E8E93),
               fontSize: 12,
@@ -696,8 +695,9 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Text(
-        'Only playlists and the song library are synced. Audio files, '
-        'downloads and settings never leave this device.',
+        'Playlists, library and portable settings sync across your devices. '
+        'Audio files, downloads, account tokens and proxy config never leave '
+        'this device.',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Theme.of(context).brightness == Brightness.dark

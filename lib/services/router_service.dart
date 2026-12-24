@@ -20,9 +20,10 @@
  */
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:hive/hive.dart';
 import 'package:material_ui/material_ui.dart' show LicensePage;
 import 'package:musify/screens/about_page.dart';
 import 'package:musify/screens/artist_page.dart';
@@ -38,7 +39,9 @@ import 'package:musify/screens/search_page.dart';
 import 'package:musify/screens/settings_page.dart';
 import 'package:musify/screens/time_machine_page.dart';
 import 'package:musify/screens/user_songs_page.dart';
+import 'package:musify/screens/welcome_page.dart';
 import 'package:musify/services/app_info.dart';
+import 'package:musify/services/onboarding/welcome_state.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/widgets/offline_search_placeholder.dart';
@@ -54,6 +57,12 @@ class NavigationManager {
 
   void _setupRouter() {
     final routes = [
+      GoRoute(
+        path: welcomePath,
+        pageBuilder: (context, state) {
+          return getPage(child: const WelcomePage(), state: state);
+        },
+      ),
       StatefulShellRoute.indexedStack(
         parentNavigatorKey: parentNavigatorKey,
         branches: _getRouteBranches(),
@@ -74,9 +83,19 @@ class NavigationManager {
       debugLogDiagnostics: kDebugMode,
       routerNeglect: true,
       redirect: (context, state) {
+        final currentPath = state.matchedLocation;
+
+        // First-run welcome setup. Existing users are excused and marked
+        // complete immediately so onboarding never blocks them.
+        if (currentPath != welcomePath && _needsWelcome()) {
+          return welcomePath;
+        }
+        if (currentPath == welcomePath && !_needsWelcome()) {
+          return homePath;
+        }
+
         // Handle offline mode redirects
         final isOffline = offlineMode.value;
-        final currentPath = state.matchedLocation;
 
         if (isOffline &&
             (currentPath == searchPath || currentPath == timeMachinePath)) {
@@ -99,6 +118,39 @@ class NavigationManager {
         return null; // No redirect needed
       },
     );
+  }
+
+  /// Whether the router should send the user to the welcome setup.
+  ///
+  /// Reads the Hive boxes directly so it is safe before the first frame. If
+  /// Hive is not open yet, it returns false and the app keeps its normal route.
+  static bool _needsWelcome() {
+    if (!Hive.isBoxOpen('settings')) return false;
+    final settings = Hive.box('settings');
+    final completed =
+        settings.get(kWelcomeCompletedKey, defaultValue: false) == true;
+    if (completed) return false;
+
+    final user = Hive.isBoxOpen('user') ? Hive.box('user') : null;
+    final show = shouldShowWelcome(
+      completed: false,
+      hasExistingData: hasExistingUserData(
+        settingsKeys: settings.keys,
+        libraryLists: <Object?>[
+          user?.get('likedSongs', defaultValue: const <dynamic>[]),
+          user?.get('customPlaylists', defaultValue: const <dynamic>[]),
+          user?.get('recentlyPlayedSongs', defaultValue: const <dynamic>[]),
+          user?.get('playlists', defaultValue: const <dynamic>[]),
+          user?.get('likedPlaylists', defaultValue: const <dynamic>[]),
+        ],
+      ),
+    );
+    if (!show) {
+      settings
+        ..put(kWelcomeCompletedKey, true)
+        ..put(kWelcomeVersionKey, kWelcomeVersion);
+    }
+    return show;
   }
 
   static final NavigationManager _instance = NavigationManager._internal();
@@ -134,6 +186,7 @@ class NavigationManager {
       router.routeInformationParser;
 
   static const String homePath = '/home';
+  static const String welcomePath = '/welcome';
   static const String timeMachinePath = '$homePath/timeMachine';
   static const String settingsPath = '/settings';
   static const String searchPath = '/search';

@@ -27,6 +27,10 @@ import 'package:musify/main.dart' show logger;
 ///
 /// Pass keys at build time:
 /// `flutter build apk --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
+/// (or `--dart-define-from-file=dart_defines.json`, which must stay untracked).
+/// Release workflows forward the optional `SUPABASE_URL` variable and
+/// `SUPABASE_ANON_KEY` secret when configured; the anon key is the only key
+/// that belongs in a client build, never a service-role key.
 ///
 /// With no keys the app runs in local mode: every feature works, cloud sync is
 /// simply unavailable and the UI says so. An account is never required.
@@ -89,14 +93,14 @@ class AccountSession {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'userId': userId,
-        'email': email,
-        'name': name,
-        'accessToken': accessToken,
-        'refreshToken': refreshToken,
-        'expiresAt': expiresAt,
-        'isLocal': isLocal,
-      };
+    'userId': userId,
+    'email': email,
+    'name': name,
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'expiresAt': expiresAt,
+    'isLocal': isLocal,
+  };
 
   factory AccountSession.fromJson(Map<dynamic, dynamic> json) {
     return AccountSession(
@@ -166,7 +170,11 @@ class AccountService extends ChangeNotifier {
         }
       }
     } catch (e, stackTrace) {
-      logger.log('Account session restore failed', error: e, stackTrace: stackTrace);
+      logger.log(
+        'Account session restore failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
     notifyListeners();
   }
@@ -276,9 +284,8 @@ class AccountService extends ChangeNotifier {
             body: jsonEncode(<String, dynamic>{
               'email': email.trim(),
               'password': password,
-              if (name.trim().isNotEmpty) 'data': <String, String>{
-                'name': name.trim(),
-              },
+              if (name.trim().isNotEmpty)
+                'data': <String, String>{'name': name.trim()},
             }),
           )
           .timeout(const Duration(seconds: 20));
@@ -386,16 +393,17 @@ class AccountService extends ChangeNotifier {
   }
 
   Map<String, String> get _authHeaders => <String, String>{
-        'apikey': CloudSyncConfig.supabaseAnonKey,
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      };
+    'apikey': CloudSyncConfig.supabaseAnonKey,
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
 
   String _errorFrom(http.Response response, String fallback) {
     try {
       final decoded = jsonDecode(response.body);
       if (decoded is Map) {
-        final message = decoded['msg'] ??
+        final message =
+            decoded['msg'] ??
             decoded['message'] ??
             decoded['error_description'] ??
             decoded['error'];

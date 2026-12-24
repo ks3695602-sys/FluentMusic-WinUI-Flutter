@@ -80,7 +80,11 @@ jobs:
         run: flutter test --reporter expanded
 
       - name: Build ARM64-only release APK
-        run: flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation
+        run: >-
+          flutter build apk --release --target-platform android-arm64
+          --android-skip-build-dependency-validation
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Prepare ARM64 APK
         run: |

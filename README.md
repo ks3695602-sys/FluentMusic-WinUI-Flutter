@@ -348,6 +348,7 @@ on the `winui` branch for the Windows list of changes.
 - **Spotify playlist import** through a CSV export.
 - **Listening stats** for top songs, artists and history.
 - **Shareable recap cards** for your listening year.
+- **First-run welcome setup** for theme, language, glass quality and update preferences — existing libraries skip it automatically, and guest/local mode stays the default.
 
 </td>
 <td width="50%" valign="top">
@@ -356,12 +357,13 @@ on the `winui` branch for the Windows list of changes.
 
 - **No account required** — the local profile is a first-class experience.
 - **Optional YouTube Music sign-in** through Google's own page in an isolated WebView.
-- **Library sync** for playlists, liked songs and listening history.
+- **Library + portable settings sync** for playlists, liked songs, listening history and safe preferences (theme, language, lyrics, playback and update choices).
 - **Account-powered Home shelves** merged with the local library.
 - **Experimental account playback**, off by default and flag-gated, with anonymous fallback.
-- **Local JSON export/import** for playlists and liked songs.
+- **Zip backup export/import** matching the Windows/Android backup format (`.zip`), plus legacy `.json` snapshot import — library + portable settings in one file.
 - **Full Hive backup and restore** for user data and settings.
-- **Optional Supabase cloud sync** using build-time keys — never shipped in the repo.
+- **Optional Supabase cloud sync** using build-time keys — never shipped in the repo. Release workflows forward optional `SUPABASE_URL` / `SUPABASE_ANON_KEY` values when configured.
+- **Automatic update checks every 2 minutes** while the app is open and online (toggle in Settings → Updates; F-Droid builds stay manual).
 - **Search history toggle**, pause-on-disconnect and auto-resume controls.
 - **Provider attribution** preserved in the lyrics UI and third-party notices.
 
@@ -387,7 +389,11 @@ flutter run \
   --dart-define=SUPABASE_ANON_KEY=your-anon-key
 ```
 
-Without those values, every local feature still works and the app stays on the local profile. Sync merges by union and does not propagate deletions across devices.
+Without those values, every local feature still works and the app stays on the local profile. For release builds, set the repository variable `SUPABASE_URL` and secret `SUPABASE_ANON_KEY` in GitHub Actions (or pass `--dart-define-from-file` with an untracked file). Only the anon key belongs in a client build — never a service-role key.
+
+Sync merges library lists by union (local wins on id collisions) and does not propagate deletions across devices. Portable settings use last-write-wins timestamps, so a change made on one device recent enough to be newer than the other device's copy is adopted on the next sync. Account tokens, proxy settings and device-local state are never synced.
+
+**Cross-device backup:** Settings → Account → Data & Backup exports `fluentmusic-backup-*.zip`, readable by FluentMusic for Windows (`manifest.json`, `profile-data.json`, `files/playlists/*.json`, `preferences.json`) and by Flutter. Import accepts both `.zip` backups and legacy `.json` snapshots; other devices merge into the local library.
 
 ### Android requirements
 

@@ -130,7 +130,7 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
                 icon: CupertinoIcons.arrow_down_circle_fill,
                 tint: const Color(0xFFFF2D55),
                 title: 'Automatic checks',
-                subtitle: 'Once a day, only when you are online',
+                subtitle: 'Every 2 minutes while the app is open and online',
                 trailing: CupertinoSwitch(
                   value: _autoChecks,
                   activeTrackColor: const Color(0xFFFF2D55),

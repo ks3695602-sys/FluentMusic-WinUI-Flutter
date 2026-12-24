@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:musify/constants/version.dart';
 import 'package:musify/services/app_info.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/services/updates/update_cadence.dart';
 import 'package:musify/services/updates/update_models.dart';
 
 const String updateRepoOwner = appRepoOwner;
@@ -25,8 +26,8 @@ const String updateReleasesPage = appReleasesUrl;
 const String updateHeroAsset =
     'assets/images/updates/fluentmusic-update-hero.webp';
 
-const Duration _cacheTtl = Duration(hours: 24);
-const Duration _promptCooldown = Duration(hours: 24);
+const Duration _cacheTtl = kUpdateCacheTtl;
+const Duration _promptCooldown = kUpdatePromptCooldown;
 
 const String _keyCachedRelease = 'update_cached_release';
 const String _keyCachedAt = 'update_cached_at';
@@ -36,8 +37,9 @@ const String _keyPromptedVersion = 'update_prompted_version';
 const String _keyPromptedAt = 'update_prompted_at';
 const String _keyAutoChecks = 'autoUpdateChecks';
 
-/// GitHub Releases backed update service. One source of truth, a 24 hour
-/// cache, and no dependency on the legacy `check.json` release fields.
+/// GitHub Releases backed update service. One source of truth, a 2 minute
+/// cache matching the automatic check cadence, and no dependency on the legacy
+/// `check.json` release fields.
 class UpdateService {
   UpdateService._();
 
@@ -53,7 +55,7 @@ class UpdateService {
 
   bool get autoChecksEnabled {
     final value = _box?.get(_keyAutoChecks);
-    return value is bool ? value : true;
+    return value is! bool || value;
   }
 
   Future<void> setAutoChecksEnabled(bool enabled) async {
