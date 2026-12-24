@@ -149,9 +149,11 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   static const int _maxConsecutiveErrors = 3;
   static const int _maxHistorySize = 50;
   static const int _queueLookahead = 3;
-  static const int _maxConcurrentPreloads = 2;
+  static const int _maxConcurrentPreloads = 3;
   static const Duration _errorRetryDelay = Duration(seconds: 2);
   static const Duration _songTransitionTimeout = Duration(seconds: 30);
+  static const Duration _preloadTimeout = Duration(seconds: 15);
+  static const Duration _preloadStartDelay = Duration(milliseconds: 500);
   static const Duration _debounceInterval = Duration(milliseconds: 150);
   static const Duration _positionDataThreshold = Duration(milliseconds: 250);
   static const Duration _playbackStateHeartbeat = Duration(seconds: 1);
@@ -1571,7 +1573,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
               title: nextSong['title']?.toString(),
               artist: nextSong['artist']?.toString(),
             ).timeout(
-              const Duration(seconds: 8),
+              _preloadTimeout,
               onTimeout: () {
                 logger.log('Preload timeout for song $ytid');
                 return null;
@@ -1968,7 +1970,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   /// Plays a short preview of [song] for Explore / Shorts.
   ///
-  /// The preview uses the normal full stream; [positionStream] simply pauses
+  /// The preview uses the normal full stream; the position stream simply pauses
   /// playback once [maxDuration] is reached. Keeping the resolved source alive
   /// means [playFullSong] can continue from the same buffer instead of
   /// resolving and buffering the track a second time.
@@ -2039,6 +2041,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     Map song, {
     required String stage,
     required String errorKind,
+    int? resolutionMs,
+    int? sourceBuildMs,
   }) {
     final songId = song['ytid']?.toString();
     if (songId == null || songId.isEmpty) return;
@@ -2049,6 +2053,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         elapsedMs: 0,
         errorKind: errorKind,
         stage: stage,
+        resolutionMs: resolutionMs,
+        sourceBuildMs: sourceBuildMs,
       ),
     );
   }
@@ -2078,7 +2084,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         await audioPlayer.pause();
       }
 
+      final resolveWatch = Stopwatch()..start();
       final playback = await _resolvePlaybackSource(songData);
+      final resolutionMs = resolveWatch.elapsedMilliseconds;
 
       // Abort if a newer song was requested while we were fetching the stream URL.
       // This is the primary guard against the race condition where a slow streaming
@@ -2096,6 +2104,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           songData,
           stage: 'stream_resolution',
           errorKind: 'no_stream',
+          resolutionMs: resolutionMs,
         );
         return false;
       }
@@ -2106,11 +2115,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         mediaId: mediaId,
       );
 
+      final sourceBuildWatch = Stopwatch()..start();
       final audioSource = await buildAudioSource(
         songData,
         playback.songUrl,
         playback.isOffline,
       );
+      final sourceBuildMs = sourceBuildWatch.elapsedMilliseconds;
 
       // Check again after building the audio source (SponsorBlock fetch can also be slow).
       if (_isStaleTransition(transitionId)) {
@@ -2127,6 +2138,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           songData,
           stage: 'source_build',
           errorKind: 'no_source',
+          resolutionMs: resolutionMs,
+          sourceBuildMs: sourceBuildMs,
         );
         return false;
       }
@@ -2139,6 +2152,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         mediaId: mediaId,
         transitionId: transitionId,
         playWhenReady: playWhenReady,
+        resolutionMs: resolutionMs,
+        sourceBuildMs: sourceBuildMs,
       );
     } catch (e, stackTrace) {
       logger.log('Error playing song', error: e, stackTrace: stackTrace);
@@ -2161,9 +2176,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       try {
         final ytid = song['ytid']?.toString() ?? '';
         if (ytid.isNotEmpty) {
-          final related = await getRelatedSongsList(ytid, limit: 15);
+          final related = await getRelatedSongsList(ytid);
           if (related.isNotEmpty) {
-            await addPlaylistToQueue(related, replace: false);
+            await addPlaylistToQueue(related);
           }
         }
       } catch (e) {
@@ -2283,6 +2298,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     bool allowOnlineRetry = true,
     int? transitionId,
     bool playWhenReady = true,
+    int? resolutionMs,
+    int? sourceBuildMs,
   }) async {
     try {
       // Final staleness check before we touch the audio player.
@@ -2312,6 +2329,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
               errorKind: 'none',
               codec: knownStreamCodecFor(song['ytid'].toString()),
               container: knownStreamContentTypeFor(song['ytid'].toString()),
+              resolutionMs: resolutionMs,
+              sourceBuildMs: sourceBuildMs,
             ),
           );
         }
@@ -2326,10 +2345,20 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
               errorKind: playbackLoadErrorKind(error),
               codec: knownStreamCodecFor(song['ytid'].toString()),
               container: knownStreamContentTypeFor(song['ytid'].toString()),
+              resolutionMs: resolutionMs,
+              sourceBuildMs: sourceBuildMs,
             ),
           );
         }
         rethrow;
+      }
+
+      if (!isOffline) {
+        logger.log(
+          'stream timing: player load for ${song['ytid']} in '
+          '${DateTime.now().difference(loadStartedAt).inMilliseconds}ms '
+          '(resolve=${resolutionMs ?? -1}ms, build=${sourceBuildMs ?? -1}ms)',
+        );
       }
 
       // Check once more after the async setAudioSource: a fast offline song
@@ -2375,15 +2404,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         );
       unawaited(updateRecentlyPlayed(song['ytid'], songFallback: song));
 
-      if (!isOffline) {
-        final cacheKey =
-            'song_${song['ytid']}_${audioQualitySetting.value}_url';
-        unawaited(addOrUpdateData<String>('cache', cacheKey, songUrl));
-      }
+      // The URL cache is written with full metadata by fetchSongStreamUrl;
+      // rewriting a bare URL here would discard the byte length and container
+      // that let the next warm start skip the CDN length probe.
 
       _updatePlaybackState();
 
-      Future.delayed(const Duration(seconds: 2), _preloadUpcomingSongs);
+      Future.delayed(_preloadStartDelay, _preloadUpcomingSongs);
 
       return true;
     } catch (e, stackTrace) {
@@ -2443,6 +2470,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
     if (invalidateCache) await invalidateSongStreamCache(songId);
 
+    final resolveWatch = Stopwatch()..start();
     final freshUrl = await fetchSongStreamUrl(
       songId,
       song['isLive'] ?? false,
@@ -2450,9 +2478,12 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       title: song['title']?.toString(),
       artist: song['artist']?.toString(),
     );
+    final resolutionMs = resolveWatch.elapsedMilliseconds;
     if (freshUrl == null || freshUrl.isEmpty) return false;
 
+    final buildWatch = Stopwatch()..start();
     final freshSource = await buildAudioSource(song, freshUrl, false);
+    final sourceBuildMs = buildWatch.elapsedMilliseconds;
     if (freshSource == null) return false;
 
     return _setAudioSourceAndPlay(
@@ -2464,6 +2495,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       allowOnlineRetry: false,
       transitionId: transitionId,
       playWhenReady: playWhenReady,
+      resolutionMs: resolutionMs,
+      sourceBuildMs: sourceBuildMs,
     );
   }
 

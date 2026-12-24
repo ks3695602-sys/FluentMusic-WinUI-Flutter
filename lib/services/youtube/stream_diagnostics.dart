@@ -67,6 +67,8 @@ class PlaybackLoadAttempt {
     this.codec,
     this.container,
     this.bitrate,
+    this.resolutionMs,
+    this.sourceBuildMs,
   }) : at = DateTime.now();
 
   final DateTime at;
@@ -79,10 +81,22 @@ class PlaybackLoadAttempt {
   final String? container;
   final int? bitrate;
 
+  /// Time spent turning the song into a stream URL, before the player load.
+  final int? resolutionMs;
+
+  /// Time spent building the audio source, before the player load.
+  final int? sourceBuildMs;
+
   String get formatSummary => [
     if (codec != null && codec!.isNotEmpty) codec!,
     if (container != null && container!.isNotEmpty) container!,
     if (bitrate != null && bitrate! > 0) '${(bitrate! / 1000).round()} kbps',
+  ].join(' · ');
+
+  /// Stage timings for this load, empty when they were not recorded.
+  String get timingSummary => [
+    if (resolutionMs != null) 'resolve ${resolutionMs}ms',
+    if (sourceBuildMs != null) 'build ${sourceBuildMs}ms',
   ].join(' · ');
 }
 

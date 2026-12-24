@@ -52,7 +52,7 @@ Future<String?> resolveRemoteAudioUrl(String videoId) async {
             'audioFormat': 'best',
           }),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 8));
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       logger.log(

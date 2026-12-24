@@ -208,6 +208,15 @@ class _PlaybackLoadRow extends StatelessWidget {
         ? const Color(0xFF34C759)
         : const Color(0xFFFF453A);
     final format = attempt.formatSummary;
+    final timing = attempt.timingSummary;
+    final parts = [
+      if (attempt.errorKind != 'none') attempt.errorKind,
+      if (timing.isNotEmpty) timing,
+      if (format.isNotEmpty) format,
+    ];
+    final details = parts.isEmpty
+        ? (attempt.ok ? 'Player loaded' : 'Unknown error')
+        : parts.join(' · ');
     final itemLabel = attempt.stage == 'stream_resolution'
         ? 'Stream resolution'
         : attempt.stage == 'source_build'
@@ -255,7 +264,7 @@ class _PlaybackLoadRow extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            [attempt.errorKind, if (format.isNotEmpty) format].join(' · '),
+            details,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: subtitleColor, fontSize: 11.5),

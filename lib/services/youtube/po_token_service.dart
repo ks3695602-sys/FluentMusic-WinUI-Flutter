@@ -25,7 +25,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 import 'package:musify/main.dart' show logger;
 
-import 'po_token_parsing.dart';
+import 'package:musify/services/youtube/po_token_parsing.dart';
 
 /// A pair of BotGuard tokens for one track.
 ///
@@ -67,6 +67,7 @@ class PoTokenService {
 
   _BotGuardMinter? _minter;
   Future<_BotGuardMinter>? _starting;
+  Future<void>? _warmingUp;
 
   String? _visitorData;
   String? _playerRequestToken;
@@ -90,13 +91,15 @@ class PoTokenService {
     if (cached != null && cached.isNotEmpty) return cached;
 
     try {
-      final response = await _http.get(
-        Uri.parse('https://www.youtube.com/sw.js_data'),
-        headers: const {
-          'User-Agent': _userAgent,
-          'Content-Type': 'application/json',
-        },
-      ).timeout(const Duration(seconds: 10));
+      final response = await _http
+          .get(
+            Uri.parse('https://www.youtube.com/sw.js_data'),
+            headers: const {
+              'User-Agent': _userAgent,
+              'Content-Type': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
 
       var body = response.body;
       if (body.startsWith(")]}'")) body = body.substring(4);
@@ -109,6 +112,90 @@ class PoTokenService {
       logger.log('Could not read YouTube visitor data', error: error);
     }
     return null;
+  }
+
+  /// The cached token pair for [videoId], when both halves are still fresh.
+  ///
+  /// Synchronous on purpose: a web rung can attach tokens that are already
+  /// cached without waiting on the headless page.
+  PoTokenPair? cachedTokensFor(String videoId) {
+    if (!isSupported) return null;
+    final blocked = _unavailableUntil;
+    if (blocked != null && DateTime.now().isBefore(blocked)) return null;
+
+    final visitor = _visitorData;
+    if (visitor == null || visitor.isEmpty) return null;
+
+    final now = DateTime.now();
+    final sessionAt = _playerRequestTokenAt;
+    final sessionToken = _playerRequestToken;
+    if (sessionToken == null ||
+        sessionAt == null ||
+        now.difference(sessionAt) >= _tokenTtl) {
+      return null;
+    }
+
+    final videoEntry = _streamingTokens[videoId];
+    if (videoEntry == null || now.difference(videoEntry.at) >= _tokenTtl) {
+      return null;
+    }
+
+    return PoTokenPair(
+      playerRequestToken: sessionToken,
+      streamingToken: videoEntry.token,
+      visitorData: visitor,
+    );
+  }
+
+  /// Whether the headless BotGuard page is already up and can mint quickly.
+  bool get isMinterWarm {
+    if (!isSupported) return false;
+    final blocked = _unavailableUntil;
+    if (blocked != null && DateTime.now().isBefore(blocked)) return false;
+    final minter = _minter;
+    return minter != null && !minter.isExpired && !minter.isDead;
+  }
+
+  /// Starts the BotGuard page in the background without blocking playback.
+  ///
+  /// Called when a web rung is reached while the minter is cold: the rung runs
+  /// tokenless instead of waiting on WebView start-up, and a later track finds
+  /// a warm page. Failures park the minter for [_failureTtl].
+  Future<void> warmUp() {
+    if (!isSupported) return Future.value();
+    if (isMinterWarm) return Future.value();
+    final blocked = _unavailableUntil;
+    if (blocked != null && DateTime.now().isBefore(blocked)) {
+      return Future.value();
+    }
+
+    final warming = _warmingUp;
+    if (warming != null) return warming;
+
+    final future = _warmUpImpl();
+    _warmingUp = future;
+    return future.whenComplete(() {
+      if (identical(_warmingUp, future)) _warmingUp = null;
+    });
+  }
+
+  Future<void> _warmUpImpl() async {
+    try {
+      final visitor = await visitorData();
+      if (visitor == null || visitor.isEmpty) {
+        _unavailableUntil = DateTime.now().add(_failureTtl);
+        return;
+      }
+      await _ensureMinter();
+      // Mint the visitor-bound half now so the next track only needs the
+      // quick per-video token while the page is warm.
+      await _sessionToken(visitor);
+      _unavailableUntil = null;
+    } catch (error) {
+      logger.log('PO token warm-up failed', error: error);
+      _unavailableUntil = DateTime.now().add(_failureTtl);
+      await _reset();
+    }
   }
 
   /// Tokens for [videoId], or null when this device cannot mint them.
@@ -160,8 +247,7 @@ class PoTokenService {
 
   Future<String> _videoToken(String videoId) async {
     final entry = _streamingTokens[videoId];
-    if (entry != null &&
-        DateTime.now().difference(entry.at) < _tokenTtl) {
+    if (entry != null && DateTime.now().difference(entry.at) < _tokenTtl) {
       return entry.token;
     }
     final token = await _mintToken(videoId);
@@ -233,7 +319,8 @@ class PoTokenService {
   Future<void> dispose() => _reset();
 }
 
-const _userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+const _userAgent =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
     'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 /// One loaded BotGuard page.
@@ -262,38 +349,36 @@ class _BotGuardMinter {
       initialData: InAppWebViewInitialData(
         data: html,
         baseUrl: WebUri('https://www.youtube.com'),
-        mimeType: 'text/html',
         encoding: 'utf-8',
       ),
       initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: true,
         transparentBackground: true,
         disableContextMenu: true,
-        isInspectable: false,
         mediaPlaybackRequiresUserGesture: false,
       ),
       onWebViewCreated: (controller) {
         _controller = controller;
-        controller.addJavaScriptHandler(
-          handlerName: 'onBotguardResult',
-          callback: _onBotguardResult,
-        );
-        controller.addJavaScriptHandler(
-          handlerName: 'onInitError',
-          callback: _onInitError,
-        );
-        controller.addJavaScriptHandler(
-          handlerName: 'onMinterReady',
-          callback: _onMinterReady,
-        );
-        controller.addJavaScriptHandler(
-          handlerName: 'onTokenResult',
-          callback: _onTokenResult,
-        );
-        controller.addJavaScriptHandler(
-          handlerName: 'onTokenError',
-          callback: _onTokenError,
-        );
+        controller
+          ..addJavaScriptHandler(
+            handlerName: 'onBotguardResult',
+            callback: _onBotguardResult,
+          )
+          ..addJavaScriptHandler(
+            handlerName: 'onInitError',
+            callback: _onInitError,
+          )
+          ..addJavaScriptHandler(
+            handlerName: 'onMinterReady',
+            callback: _onMinterReady,
+          )
+          ..addJavaScriptHandler(
+            handlerName: 'onTokenResult',
+            callback: _onTokenResult,
+          )
+          ..addJavaScriptHandler(
+            handlerName: 'onTokenError',
+            callback: _onTokenError,
+          );
       },
       onLoadStop: (controller, _) {
         // The page loads once; a second stop event (sub-frame, redirect) must
@@ -311,11 +396,13 @@ class _BotGuardMinter {
 
   Future<void> _requestChallenge(InAppWebViewController controller) async {
     try {
-      final response = await _http.post(
-        botguardCreateUri,
-        headers: {...botguardHeaders, 'User-Agent': _userAgent},
-        body: jsonEncode([botguardRequestKey]),
-      ).timeout(const Duration(seconds: 20));
+      final response = await _http
+          .post(
+            botguardCreateUri,
+            headers: {...botguardHeaders, 'User-Agent': _userAgent},
+            body: jsonEncode([botguardRequestKey]),
+          )
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode != 200 || response.body.isEmpty) {
         throw StateError('BotGuard Create failed (${response.statusCode})');
@@ -336,11 +423,13 @@ class _BotGuardMinter {
       final controller = _controller;
       if (controller == null) throw StateError('No BotGuard page');
 
-      final response = await _http.post(
-        botguardGenerateItUri,
-        headers: {...botguardHeaders, 'User-Agent': _userAgent},
-        body: jsonEncode([botguardRequestKey, botguardResponse]),
-      ).timeout(const Duration(seconds: 20));
+      final response = await _http
+          .post(
+            botguardGenerateItUri,
+            headers: {...botguardHeaders, 'User-Agent': _userAgent},
+            body: jsonEncode([botguardRequestKey, botguardResponse]),
+          )
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode != 200 || response.body.isEmpty) {
         throw StateError('BotGuard GenerateIT failed (${response.statusCode})');
@@ -417,15 +506,16 @@ class _BotGuardMinter {
 
     controller
         .evaluateJavascript(
-          source: 'mintFlutterToken(${jsonEncode(key)}, '
+          source:
+              'mintFlutterToken(${jsonEncode(key)}, '
               '${stringToUint8Array(identifier)})',
         )
         .catchError((Object error) {
-      final pending = _pending.remove(key);
-      if (pending != null && !pending.isCompleted) {
-        pending.completeError(error);
-      }
-    });
+          final pending = _pending.remove(key);
+          if (pending != null && !pending.isCompleted) {
+            pending.completeError(error);
+          }
+        });
 
     return completer.future;
   }

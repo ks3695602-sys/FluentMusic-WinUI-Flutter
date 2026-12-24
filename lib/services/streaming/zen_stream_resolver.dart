@@ -13,6 +13,7 @@ import 'dart:developer' as developer;
 
 import 'package:musify/constants/clients.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/services/streaming/hedged_race.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -55,7 +56,9 @@ class ZenStreamResolver {
   ];
 
   static const Duration perClientTimeout = Duration(seconds: 4);
-  static const Duration totalBudget = Duration(seconds: 8);
+  static const Duration totalBudget = Duration(seconds: 6);
+  static const Duration hedgeDelay = Duration(milliseconds: 900);
+  static const int maxInFlight = 2;
   static const Duration cacheTtl = Duration(minutes: 10);
   static const int maxCachedStreams = 32;
 
@@ -96,21 +99,22 @@ class ZenStreamResolver {
     String key,
     YoutubeExplode youtube,
   ) async {
-    final deadline = DateTime.now().add(totalBudget);
+    final watchers = <int, Stopwatch>{};
 
-    for (final client in clients) {
-      final remaining = deadline.difference(DateTime.now());
-      if (remaining <= const Duration(milliseconds: 250)) break;
-      final timeout = remaining < perClientTimeout
-          ? remaining
-          : perClientTimeout;
-      final watch = Stopwatch()..start();
+    final result = await runHedged<ZenStream>(
+      taskCount: clients.length,
+      hedgeDelay: hedgeDelay,
+      budget: totalBudget,
+      perAttemptTimeout: perClientTimeout,
+      attempt: (index) async {
+        final client = clients[index];
+        watchers[index] = Stopwatch()..start();
 
-      try {
         // Zen's resolver: no watch-page request, one client per attempt.
-        final manifest = await youtube.videos.streams
-            .getManifest(videoId, ytClients: [client])
-            .timeout(timeout);
+        final manifest = await youtube.videos.streams.getManifest(
+          videoId,
+          ytClients: [client],
+        );
 
         // Clients behind the PO-token/SABR wall can return descriptors with
         // empty URLs. Zen skips those instead of probing them.
@@ -126,34 +130,40 @@ class ZenStreamResolver {
           throw StateError('no compatible audio stream');
         }
 
-        // Playback must send the User-Agent of the identity that minted the
-        // URL, otherwise googlevideo answers 403.
-        rememberSongClient(videoId, client);
-
-        final result = ZenStream(
+        return ZenStream(
           stream: selected,
           client: client,
           resolvedAt: DateTime.now(),
         );
-        _cache[key] = result;
+      },
+      // An id YouTube itself calls unplayable will not become playable on the
+      // next identity; stop paying a timeout per client for it.
+      shouldStop: (error) =>
+          error.toString().toLowerCase().contains('unplayable'),
+      onError: (index, error, stackTrace) {
+        final client = clients[index];
+        developer.log(
+          'stream timing: zen ${client.clientName} failed for $videoId in '
+          '${watchers[index]?.elapsedMilliseconds ?? 0}ms: $error',
+          name: 'ZenStream',
+        );
+      },
+      onSuccess: (index, value) {
+        final client = clients[index];
+        // Playback must send the User-Agent of the identity that minted the
+        // URL, otherwise googlevideo answers 403.
+        rememberSongClient(videoId, client);
+        _cache[key] = value;
         _pruneCache();
         developer.log(
           'stream timing: zen ${client.clientName} ok for $videoId in '
-          '${watch.elapsedMilliseconds}ms',
+          '${watchers[index]?.elapsedMilliseconds ?? 0}ms',
           name: 'ZenStream',
         );
-        return result;
-      } catch (error) {
-        developer.log(
-          'stream timing: zen ${client.clientName} failed for $videoId in '
-          '${watch.elapsedMilliseconds}ms: $error',
-          name: 'ZenStream',
-        );
-        // An id YouTube itself calls unplayable will not become playable on
-        // the next identity; stop paying a timeout per client for it.
-        if (error.toString().toLowerCase().contains('unplayable')) break;
-      }
-    }
+      },
+    );
+
+    if (result.succeeded) return result.value;
 
     developer.log('stream timing: zen miss for $videoId', name: 'ZenStream');
     return null;

@@ -26,7 +26,6 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:hive/hive.dart';
-import 'package:http/http.dart' as http;
 import 'package:musify/constants/clients.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/artist_service.dart';
@@ -41,6 +40,8 @@ import 'package:musify/services/sources/jiosaavn_source.dart';
 import 'package:musify/services/sources/music_source.dart';
 import 'package:musify/services/sources/spotify_source.dart';
 import 'package:musify/services/stream_fallback.dart';
+import 'package:musify/services/streaming/hedged_race.dart';
+import 'package:musify/services/streaming/stream_url_cache_policy.dart';
 import 'package:musify/services/streaming/zen_stream_resolver.dart';
 import 'package:musify/services/ytmusic_playback_service.dart';
 import 'package:musify/utilities/app_utils.dart';
@@ -102,17 +103,22 @@ void reloadSongLibraryStateFromStorage() {
   );
 }
 
-// Timeouts and durations used across manifest fetching and cache validation.
+// Timeouts and durations used across manifest fetching and stream resolution.
 // A healthy ladder resolves in a few seconds; twenty seconds is long enough
 // for a slow client without letting a dead video stall the queue for most of
 // a minute before the next track starts.
 const Duration _manifestTimeout = Duration(seconds: 20);
-const Duration _cacheValidationDuration = Duration(hours: 1);
-const Duration _cacheProbeTimeout = Duration(seconds: 5);
 
-/// Separate client for cached-URL validation, so a probe can be abandoned
-/// without disturbing the extractor's connection pool.
-final http.Client _cacheProbeClient = http.Client();
+/// How long the signed-in resolver gets alone before the anonymous resolver is
+/// hedged in beside it. When the signed-in path answers first it still wins;
+/// when it is slow or unavailable the anonymous path takes over.
+const Duration _signedInHedgeDelay = Duration(milliseconds: 400);
+
+/// Ceiling for the whole signed-in/anonymous URL race.
+const Duration _streamResolveBudget = Duration(seconds: 30);
+
+/// Ceiling for the post-YouTube fallback race (add-on sources vs Cobalt).
+const Duration _fallbackRaceBudget = Duration(seconds: 15);
 
 /// Fetches a stream manifest for a song, honoring proxy settings, and logs
 /// how long the resolve took so a slow start can be traced to the lookup.
@@ -152,71 +158,55 @@ Future<StreamManifest?> _fetchStreamManifestUnmeasured(String songId) async {
   }
 }
 
-/// Returns a cached song URL if present and still valid.
-Future<String?> _getCachedSongUrl(
+DateTime? _asCacheDate(dynamic value) {
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
+
+/// Returns a cached stream entry if present and still worth handing to the
+/// player.
+///
+/// googlevideo URLs carry their own expiry, so validity is judged from the URL
+/// and the entry's write time instead of probing the CDN before every play. A
+/// URL that still dies is caught by the player's retry path, which invalidates
+/// this entry and resolves a fresh one.
+Future<CachedStreamMetadata?> _getCachedStreamMetadata(
   String songId,
   String cacheKey,
-  Duration cacheDuration,
 ) async {
-  final cachedUrl = await getData(
+  final cached = await getData(
     'cache',
     cacheKey,
-    cachingDuration: cacheDuration,
+    cachingDuration: StreamUrlCachePolicy.maxTtl,
   );
+  if (cached == null) return null;
 
-  if (cachedUrl is! String || cachedUrl.isEmpty) {
+  final metadata = CachedStreamMetadata.tryParse(cached);
+  if (metadata == null) {
+    await deleteData('cache', cacheKey);
+    await deleteData('cache', '${cacheKey}_date');
     return null;
   }
 
   final cacheBox = await Hive.openBox('cache');
-  final cacheDate = cacheBox.get('${cacheKey}_date') as DateTime?;
+  final cachedAt = _asCacheDate(cacheBox.get('${cacheKey}_date'));
   final now = DateTime.now();
-  final isOld =
-      cacheDate != null && now.difference(cacheDate) > _cacheValidationDuration;
 
-  if (!isOld) {
-    return cachedUrl;
+  if (!StreamUrlCachePolicy.isUsable(
+    url: metadata.url,
+    cachedAt: cachedAt,
+    now: now,
+    poTokenBound: metadata.poTokenBound,
+    signedIn: metadata.signedIn,
+  )) {
+    await deleteData('cache', cacheKey);
+    await deleteData('cache', '${cacheKey}_date');
+    return null;
   }
 
-  if (await _validateCachedUrl(songId, cachedUrl)) {
-    return cachedUrl;
-  }
-
-  await deleteData('cache', cacheKey);
-  await deleteData('cache', '${cacheKey}_date');
-  return null;
-}
-
-/// Checks if a cached URL still responds successfully.
-Future<bool> _validateCachedUrl(String songId, String cachedUrl) async {
-  try {
-    final uri = Uri.parse(cachedUrl);
-    // A bridge URL is not minted by an InnerTube client, so sending a
-    // YouTube client's headers with it is pointless and can confuse the host.
-    final isGoogleVideo = uri.host.endsWith('googlevideo.com');
-    final headers = isGoogleVideo
-        ? streamPlaybackHeadersForUrl(songId, cachedUrl)
-        : const <String, String>{};
-
-    // googlevideo does not answer HEAD for every client, and a HEAD cannot
-    // prove the URL authorises bytes. A one-byte ranged GET can.
-    final request = http.Request('GET', uri)
-      ..headers.addAll(headers)
-      ..headers['Range'] = 'bytes=0-1';
-    final response = await _cacheProbeClient
-        .send(request)
-        .timeout(_cacheProbeTimeout);
-
-    final status = response.statusCode;
-    final contentType = (response.headers['content-type'] ?? '').toLowerCase();
-    await response.stream.listen(null).cancel();
-
-    if (status < 200 || status >= 300) return false;
-    return !contentType.contains('text/html') &&
-        !contentType.contains('application/json');
-  } catch (_) {
-    return false;
-  }
+  _rememberCachedStreamMetadata(songId, metadata, cachedAt: cachedAt ?? now);
+  return metadata;
 }
 
 Future<List> fetchSongsList(String searchQuery) async {
@@ -901,19 +891,61 @@ _selectedAudioStreams = {};
 /// from. Playback uses it to choose the wider throttled chunk size.
 final Map<String, ZenStream> _zenStreams = {};
 
+/// Metadata for the stream URL most recently resolved or loaded from cache for
+/// a song at the current quality. A Hive cache hit has no manifest in memory,
+/// so this is what lets the loopback proxy skip its length probe on a warm
+/// start.
+final Map<String, ({CachedStreamMetadata metadata, DateTime cachedAt})>
+_cachedStreamMetadata = {};
+
 const _maxSelectedAudioStreams = 50;
 
 String _selectedAudioStreamKey(String songId) =>
     '${songId}_${audioQualitySetting.value}';
 
-/// Returns the stream resolved earlier for a song, unless it is old enough
-/// that its URL may have expired.
+void _rememberCachedStreamMetadata(
+  String songId,
+  CachedStreamMetadata metadata, {
+  required DateTime cachedAt,
+}) {
+  final key = _selectedAudioStreamKey(songId);
+  if (_cachedStreamMetadata.length >= _maxSelectedAudioStreams &&
+      !_cachedStreamMetadata.containsKey(key)) {
+    _cachedStreamMetadata.remove(_cachedStreamMetadata.keys.first);
+  }
+  _cachedStreamMetadata[key] = (metadata: metadata, cachedAt: cachedAt);
+}
+
+CachedStreamMetadata? _knownCachedStreamMetadata(String songId) {
+  final key = _selectedAudioStreamKey(songId);
+  final entry = _cachedStreamMetadata[key];
+  if (entry == null) return null;
+
+  if (!StreamUrlCachePolicy.isUsable(
+    url: entry.metadata.url,
+    cachedAt: entry.cachedAt,
+    now: DateTime.now(),
+    poTokenBound: entry.metadata.poTokenBound,
+    signedIn: entry.metadata.signedIn,
+  )) {
+    _cachedStreamMetadata.remove(key);
+    return null;
+  }
+  return entry.metadata;
+}
+
+/// Returns the stream resolved earlier for a song, unless its URL is no longer
+/// usable.
 AudioOnlyStreamInfo? _getSelectedAudioStream(String songId) {
   final key = _selectedAudioStreamKey(songId);
   final entry = _selectedAudioStreams[key];
   if (entry == null) return null;
 
-  if (DateTime.now().difference(entry.resolvedAt) > _cacheValidationDuration) {
+  if (!StreamUrlCachePolicy.isUsable(
+    url: entry.stream.url.toString(),
+    cachedAt: entry.resolvedAt,
+    now: DateTime.now(),
+  )) {
     _selectedAudioStreams.remove(key);
     return null;
   }
@@ -922,14 +954,27 @@ AudioOnlyStreamInfo? _getSelectedAudioStream(String songId) {
 }
 
 void _cacheSelectedAudioStream(String songId, AudioOnlyStreamInfo stream) {
-  if (_selectedAudioStreams.length >= _maxSelectedAudioStreams) {
+  final key = _selectedAudioStreamKey(songId);
+  if (_selectedAudioStreams.length >= _maxSelectedAudioStreams &&
+      !_selectedAudioStreams.containsKey(key)) {
     _selectedAudioStreams.remove(_selectedAudioStreams.keys.first);
   }
 
-  _selectedAudioStreams[_selectedAudioStreamKey(songId)] = (
-    stream: stream,
-    resolvedAt: DateTime.now(),
-  );
+  _selectedAudioStreams[key] = (stream: stream, resolvedAt: DateTime.now());
+}
+
+/// MIME type of an InnerTube audio stream's container.
+String? _contentTypeForStream(AudioOnlyStreamInfo stream) {
+  switch (stream.container.name) {
+    case 'mp4':
+      return 'audio/mp4';
+    case 'webm':
+      return 'audio/webm';
+    case '3gpp':
+      return 'audio/3gpp';
+    default:
+      return null;
+  }
 }
 
 /// Whether [songId]'s current stream was minted by the Zen fast path and is
@@ -944,14 +989,18 @@ bool knownZenStreamThrottledFor(String songId) {
   return selected != null && selected.url == zen.stream.url;
 }
 
-/// Drops both cached forms of a song's stream, so the next request resolves
+/// Drops every cached form of a song's stream, so the next request resolves
 /// it again. Used when a cached URL turns out to be dead.
 Future<void> invalidateSongStreamCache(String songId) async {
-  _selectedAudioStreams.remove(_selectedAudioStreamKey(songId));
+  final key = _selectedAudioStreamKey(songId);
+  _selectedAudioStreams.remove(key);
+  _cachedStreamMetadata.remove(key);
   _zenStreams.remove(songId);
   ZenStreamResolver.instance.invalidate(songId);
   clearUnplayableVerdict(songId);
-  await deleteData('cache', 'song_${songId}_${audioQualitySetting.value}_url');
+  final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
+  await deleteData('cache', cacheKey);
+  await deleteData('cache', '${cacheKey}_date');
 }
 
 /// Manifest resolves in flight, keyed by song id. A background preload and a
@@ -1032,10 +1081,12 @@ Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(String songId) async {
 }
 
 /// Byte length of the audio file resolved for [songId] this session, when the
-/// manifest is still in memory. Used by the loopback stream proxy so the
-/// player can seek without an extra length probe.
+/// manifest is still in memory or the cached URL remembered its size. Used by
+/// the loopback stream proxy so the player can seek without an extra length
+/// probe.
 int? knownStreamLengthFor(String songId) {
-  return _getSelectedAudioStream(songId)?.size.totalBytes;
+  return _getSelectedAudioStream(songId)?.size.totalBytes ??
+      _knownCachedStreamMetadata(songId)?.totalBytes;
 }
 
 /// MIME type of the container resolved for [songId] this session.
@@ -1043,17 +1094,12 @@ String? knownStreamCodecFor(String songId) =>
     _getSelectedAudioStream(songId)?.codec.toString();
 
 String? knownStreamContentTypeFor(String songId) {
-  final container = _getSelectedAudioStream(songId)?.container.name;
-  switch (container) {
-    case 'mp4':
-      return 'audio/mp4';
-    case 'webm':
-      return 'audio/webm';
-    case '3gpp':
-      return 'audio/3gpp';
-    default:
-      return null;
+  final selected = _getSelectedAudioStream(songId);
+  if (selected != null) {
+    final fromStream = _contentTypeForStream(selected);
+    if (fromStream != null) return fromStream;
   }
+  return _knownCachedStreamMetadata(songId)?.contentType;
 }
 
 /// Registers the streaming sources that sit beside YouTube.
@@ -1130,6 +1176,86 @@ Future<String?> fetchSongStreamUrl(
   return future;
 }
 
+/// A resolved stream URL plus the metadata that is cached with it.
+class _ResolvedStreamUrl {
+  const _ResolvedStreamUrl({required this.url, required this.metadata});
+
+  final String url;
+  final CachedStreamMetadata metadata;
+}
+
+/// Stores [metadata] in memory and in the Hive URL cache.
+///
+/// The write is awaited so the entry and its `${cacheKey}_date` are in Hive
+/// together before an upcoming preload or playback can read them back.
+Future<void> _cacheResolvedStream(
+  String songId,
+  String cacheKey,
+  CachedStreamMetadata metadata,
+) async {
+  final now = DateTime.now();
+  _rememberCachedStreamMetadata(songId, metadata, cachedAt: now);
+  if (metadata.signedIn) {
+    // The anonymous resolve may still be in flight; make sure its cached
+    // manifest is not mistaken for the signed-in URL when choosing chunking
+    // and stream metadata.
+    final key = _selectedAudioStreamKey(songId);
+    _selectedAudioStreams.remove(key);
+    _zenStreams.remove(songId);
+  }
+  try {
+    await addOrUpdateData<Map<String, dynamic>>(
+      'cache',
+      cacheKey,
+      metadata.toJson(),
+    );
+  } catch (e, stackTrace) {
+    logger.log(
+      'Failed to cache stream URL for $songId',
+      error: e,
+      stackTrace: stackTrace,
+    );
+  }
+}
+
+/// D2: opportunistic signed-in resolution. Returns null unless the user opted
+/// in *and* YouTube handed back a plain audio URL, so the anonymous path stays
+/// the default.
+Future<_ResolvedStreamUrl?> _tryResolveSignedInStream(String songId) async {
+  final signedInUrl = await ytMusicPlaybackService.tryResolveStreamUrl(songId);
+  if (signedInUrl == null || signedInUrl.isEmpty) return null;
+
+  return _ResolvedStreamUrl(
+    url: signedInUrl,
+    metadata: CachedStreamMetadata(
+      url: signedInUrl,
+      source: 'signed-in',
+      signedIn: true,
+      poTokenBound: StreamUrlCachePolicy.isPoTokenBound(signedInUrl),
+    ),
+  );
+}
+
+/// Resolves the anonymous stream, reusing one already resolved for this song.
+Future<_ResolvedStreamUrl?> _resolveAnonymousStreamUrl(String songId) async {
+  final selectedStream = await fetchBestAudioStream(songId);
+  if (selectedStream == null) return null;
+
+  final url = selectedStream.url.toString();
+  final zenUrl = _zenStreams[songId]?.stream.url.toString();
+
+  return _ResolvedStreamUrl(
+    url: url,
+    metadata: CachedStreamMetadata(
+      url: url,
+      totalBytes: selectedStream.size.totalBytes,
+      contentType: _contentTypeForStream(selectedStream),
+      source: zenUrl == url ? 'zen' : 'innertube',
+      poTokenBound: StreamUrlCachePolicy.isPoTokenBound(url),
+    ),
+  );
+}
+
 Future<String?> _fetchSongStreamUrl(
   String songId,
   bool isLive, {
@@ -1145,77 +1271,103 @@ Future<String?> _fetchSongStreamUrl(
       return streamInfo;
     }
 
-    const _cacheDuration = Duration(hours: 3);
     final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
 
     // Fast path first. Account sync and background preloads both resolve
-    // through here, so a cached URL must never wait on the optional signed-in
-    // round trip.
-    final cachedUrl = await _getCachedSongUrl(songId, cacheKey, _cacheDuration);
-    if (cachedUrl != null) {
-      return cachedUrl;
+    // through here, so a cached URL must never wait on the network.
+    final cached = await _getCachedStreamMetadata(songId, cacheKey);
+    if (cached != null) {
+      return cached.url;
     }
 
-    if (!skipSignedIn) {
-      // D2: opportunistic signed-in resolution. Returns null unless the user
-      // opted in *and* YouTube handed back a plain audio URL, so the anonymous
-      // path below stays the default. Cache the result: background preloads
-      // then hand it straight to playback instead of resolving it again.
-      final signedInUrl = await ytMusicPlaybackService.tryResolveStreamUrl(
-        songId,
+    // Race the optional signed-in resolver against the anonymous one. Signed-in
+    // only wins if it answers inside the hedge window (or before the anonymous
+    // path finishes); a slow experiment no longer delays playback.
+    final race = await runHedged<_ResolvedStreamUrl>(
+      taskCount: skipSignedIn ? 1 : 2,
+      hedgeDelay: _signedInHedgeDelay,
+      budget: _streamResolveBudget,
+      attempt: (index) async {
+        if (!skipSignedIn && index == 0) {
+          return _tryResolveSignedInStream(songId);
+        }
+        return _resolveAnonymousStreamUrl(songId);
+      },
+    );
+
+    if (race.succeeded) {
+      final resolved = race.value!;
+      await _cacheResolvedStream(songId, cacheKey, resolved.metadata);
+      logger.log(
+        'stream timing: url ready for $songId from '
+        '${resolved.metadata.source}',
       );
-      if (signedInUrl != null && signedInUrl.isNotEmpty) {
-        unawaited(addOrUpdateData<String>('cache', cacheKey, signedInUrl));
-        return signedInUrl;
-      }
+      return resolved.url;
     }
 
-    // Get fresh URL, reusing the stream already resolved for this song.
-    final selectedStream = await fetchBestAudioStream(songId);
-    if (selectedStream == null) {
-      // YouTube refused every identity. An add-on source may still know the
-      // track; only the title and artist leave the device.
-      if (crossSourceFallbackEnabled.value &&
-          title != null &&
-          artist != null &&
-          title.trim().isNotEmpty &&
-          artist.trim().isNotEmpty) {
-        _ensureSources();
-        final bridged = await SourceRegistry.resolveFallback(
-          title: title,
-          artist: artist,
-          duration: duration,
-        );
-        if (bridged != null && bridged.isNotEmpty) {
-          unawaited(addOrUpdateData<String>('cache', cacheKey, bridged));
-          return bridged;
-        }
-      }
+    // YouTube refused every identity. Ask an add-on source (when it has the
+    // metadata to recognise the track) and the Cobalt bridge at the same time:
+    // only the public video id and track metadata leave the device, and the
+    // first URL that comes back wins.
+    final canBridge =
+        crossSourceFallbackEnabled.value &&
+        title != null &&
+        artist != null &&
+        title.trim().isNotEmpty &&
+        artist.trim().isNotEmpty;
+    final canCobalt = !isSongMarkedUnplayable(songId);
 
-      // Every InnerTube client refused this track. The Cobalt bridge is the
-      // last resort, and only the public video id is sent to it. A clip that
-      // YouTube itself called unplayable will not be fixed by another host.
-      if (!isSongMarkedUnplayable(songId)) {
-        final remoteUrl = await resolveRemoteAudioUrl(songId);
-        if (remoteUrl != null) {
-          unawaited(addOrUpdateData<String>('cache', cacheKey, remoteUrl));
-          return remoteUrl;
-        }
-      }
-      logger.log('fetchSongStreamUrl: no audio streams for $songId');
-      return null;
+    Future<_ResolvedStreamUrl?> bridgeAttempt() async {
+      if (!canBridge) return null;
+      _ensureSources();
+      final bridged = await SourceRegistry.resolveFallback(
+        title: title,
+        artist: artist,
+        duration: duration,
+      );
+      if (bridged == null || bridged.isEmpty) return null;
+      return _ResolvedStreamUrl(
+        url: bridged,
+        metadata: CachedStreamMetadata(
+          url: bridged,
+          source: 'source',
+          poTokenBound: StreamUrlCachePolicy.isPoTokenBound(bridged),
+        ),
+      );
     }
 
-    final url = selectedStream.url.toString();
+    Future<_ResolvedStreamUrl?> cobaltAttempt() async {
+      if (!canCobalt) return null;
+      final remoteUrl = await resolveRemoteAudioUrl(songId);
+      if (remoteUrl == null || remoteUrl.isEmpty) return null;
+      return _ResolvedStreamUrl(
+        url: remoteUrl,
+        metadata: CachedStreamMetadata(
+          url: remoteUrl,
+          source: 'cobalt',
+          poTokenBound: StreamUrlCachePolicy.isPoTokenBound(remoteUrl),
+        ),
+      );
+    }
 
-    // Keep the stream itself, not just its URL: playback needs the byte
-    // length and container to serve it through the loopback proxy without a
-    // second probe.
-    _cacheSelectedAudioStream(songId, selectedStream);
+    final fallback = await runHedged<_ResolvedStreamUrl>(
+      taskCount: 2,
+      hedgeDelay: Duration.zero,
+      budget: _fallbackRaceBudget,
+      attempt: (index) => index == 0 ? bridgeAttempt() : cobaltAttempt(),
+    );
+    if (fallback.succeeded) {
+      final resolved = fallback.value!;
+      await _cacheResolvedStream(songId, cacheKey, resolved.metadata);
+      logger.log(
+        'stream timing: url ready for $songId from '
+        '${resolved.metadata.source}',
+      );
+      return resolved.url;
+    }
 
-    unawaited(addOrUpdateData<String>('cache', cacheKey, url));
-
-    return url;
+    logger.log('fetchSongStreamUrl: no audio streams for $songId');
+    return null;
   } on TimeoutException catch (_) {
     logger.log('fetchSongStreamUrl request timed out for $songId');
     return null;

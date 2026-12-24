@@ -15,10 +15,12 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:http/http.dart' as http;
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/services/streaming/hedged_race.dart';
 import 'package:musify/services/youtube/po_token_service.dart';
 import 'package:musify/services/youtube/stream_diagnostics.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -27,7 +29,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 ///
 /// YouTube sometimes accepts one iOS build and refuses another, so the newer
 /// build is kept as its own rung instead of replacing [YoutubeApiClient.ios].
-final _iosRecent = YoutubeApiClient({
+const _iosRecent = YoutubeApiClient({
   'context': {
     'client': {
       'clientName': 'IOS',
@@ -51,7 +53,7 @@ final _iosRecent = YoutubeApiClient({
 ///
 /// It is last in the ladder because anonymous WEB_REMIX playback often needs
 /// a PO token; it is still worth asking once every native client has refused.
-final _webRemix = YoutubeApiClient({
+const _webRemix = YoutubeApiClient({
   'context': {
     'client': {
       'clientName': 'WEB_REMIX',
@@ -103,12 +105,17 @@ final fallbackClients = <YoutubeApiClient>[
 /// a timeout.
 const _perClientTimeout = Duration(seconds: 5);
 
+/// How long the first rung gets alone before a second one is hedged in beside
+/// it. A healthy client answers well inside this window; a stuck one no longer
+/// blocks the whole ladder.
+const _hedgeDelay = Duration(milliseconds: 1200);
+
 /// The probe only needs to prove that the CDN will send bytes.
-const _probeTimeout = Duration(seconds: 5);
+const _probeTimeout = Duration(seconds: 3);
 const _probeBytes = 16 * 1024;
 
 /// How long a web rung may wait for BotGuard before asking the client anyway.
-const _tokenBudget = Duration(seconds: 9);
+const _tokenBudget = Duration(seconds: 3);
 
 /// Where googlevideo stops authorising some clients' URLs.
 ///
@@ -331,9 +338,11 @@ Future<int?> _probeAudio(
 
 /// The web clients need BotGuard tokens; every other identity ignores them.
 ///
-/// Token minting is bounded: the page runs on a headless WebView, and waiting
-/// on it must never eat the whole streaming budget. Without tokens the rung is
-/// still tried, and the boundary probe decides honestly whether it plays.
+/// Cached tokens are attached synchronously. When they are not cached, the rung
+/// only waits on the minter if its headless page is already warm; a cold page
+/// is started in the background so playback never blocks on WebView start-up.
+/// Without tokens the rung is still tried, and the boundary probe decides
+/// honestly whether it plays.
 Future<YoutubeApiClient> _withPoTokens(
   YoutubeApiClient client,
   String songId,
@@ -341,9 +350,18 @@ Future<YoutubeApiClient> _withPoTokens(
   if (!client.isWebPoClient) return client;
   if (!webPoTokensEnabled.value) return client;
 
-  final tokens = await PoTokenService.instance
-      .tokensFor(songId)
-      .timeout(_tokenBudget, onTimeout: () => null);
+  final service = PoTokenService.instance;
+  var tokens = service.cachedTokensFor(songId);
+
+  if (tokens == null) {
+    if (service.isMinterWarm) {
+      tokens = await service
+          .tokensFor(songId)
+          .timeout(_tokenBudget, onTimeout: () => null);
+    } else {
+      unawaited(service.warmUp());
+    }
+  }
   if (tokens == null) return client;
 
   return client.withPoToken(
@@ -353,11 +371,49 @@ Future<YoutubeApiClient> _withPoTokens(
   );
 }
 
+/// A rung of the ladder that produced a playable manifest.
+class _LadderHit {
+  const _LadderHit({
+    required this.manifest,
+    required this.client,
+    required this.key,
+    required this.path,
+    required this.latencyMs,
+    required this.probeOffset,
+  });
+
+  final StreamManifest manifest;
+  final YoutubeApiClient client;
+  final String key;
+  final String path;
+  final int latencyMs;
+  final int probeOffset;
+}
+
+/// Timing and identity context for one rung, so its failure can be logged and
+/// recorded even after another rung has already started.
+class _LadderAttempt {
+  _LadderAttempt({
+    required this.baseClient,
+    required this.key,
+    required this.path,
+  }) : started = Stopwatch()..start();
+
+  final YoutubeApiClient baseClient;
+  final String key;
+  final String path;
+  final Stopwatch started;
+
+  int get elapsedMs => started.elapsedMilliseconds;
+}
+
 /// Fetches a stream manifest through the full client ladder.
 ///
-/// [timeout] is the total budget, not a per-client one. [verifyAudio] is off
-/// for proxy validation: the probe uses the direct network, so it would
-/// incorrectly reject a manifest that only the proxy can reach.
+/// [timeout] is the total budget, not a per-client one. Rungs are hedged: when
+/// one client is slow, the next is started beside it instead of waiting for it
+/// to time out. [verifyAudio] is off for proxy validation: the probe uses the
+/// direct network, so it would incorrectly reject a manifest that only the
+/// proxy can reach.
 Future<StreamManifest> getManifestWithFallback(
   YoutubeExplode yt,
   String songId, {
@@ -372,34 +428,51 @@ Future<StreamManifest> getManifestWithFallback(
 
   final startedAt = DateTime.now();
   final deadline = startedAt.add(timeout);
-  Object? lastError;
-  StackTrace? lastStack;
   final clients = _orderedClients(songId);
-  var rung = 0;
+  final attempts = <int, _LadderAttempt>{};
 
-  for (final baseClient in clients) {
-    final remaining = deadline.difference(DateTime.now());
-    if (remaining <= const Duration(milliseconds: 500)) break;
+  final result = await runHedged<_LadderHit>(
+    taskCount: clients.length,
+    hedgeDelay: _hedgeDelay,
+    budget: timeout,
+    shouldStop: _isGloballyUnplayable,
+    attempt: (index) async {
+      final baseClient = clients[index];
+      final key = _clientKey(baseClient);
+      // The first rung is the fast path. Gyawun's plan named ANDROID_VR for
+      // it, but the vendored extractor documents that YouTube 403'd every
+      // ANDROID_VR format on 2026-08-17 (yt-dlp dropped it from its defaults),
+      // so the fast path is whichever tokenless identity the ladder rates
+      // first today. ANDROID_VR is still kept as the last rung for the
+      // occasional window where YouTube accepts it again.
+      final path = index == 0 ? 'primary' : 'fallback';
+      final attempt = _LadderAttempt(
+        baseClient: baseClient,
+        key: key,
+        path: path,
+      );
+      attempts[index] = attempt;
 
-    final perClient = remaining < _perClientTimeout
-        ? remaining
-        : _perClientTimeout;
-    final key = _clientKey(baseClient);
-    final started = DateTime.now();
-    // The first rung is the fast path. Gyawun's plan named ANDROID_VR for it,
-    // but the vendored extractor documents that YouTube 403'd every ANDROID_VR
-    // format on 2026-08-17 (yt-dlp dropped it from its defaults), so the fast
-    // path is whichever tokenless identity the ladder rates first today.
-    // ANDROID_VR is still kept as the last rung for the occasional window
-    // where YouTube accepts it again.
-    final path = rung++ == 0 ? 'primary' : 'fallback';
-    developer.log(
-      'stream timing: $path $key for $songId',
-      name: 'StreamClients',
-    );
+      if (deadline.difference(DateTime.now()) <=
+          const Duration(milliseconds: 250)) {
+        return null;
+      }
+      developer.log(
+        'stream timing: $path $key for $songId',
+        name: 'StreamClients',
+      );
 
-    try {
       final client = await _withPoTokens(baseClient, songId);
+
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= const Duration(milliseconds: 250)) {
+        throw TimeoutException(
+          'Ladder budget spent before "$key" could ask for "$songId"',
+        );
+      }
+      final perClient = remaining < _perClientTimeout
+          ? remaining
+          : _perClientTimeout;
 
       final manifest = await yt.videos.streams
           .getManifest(
@@ -430,54 +503,67 @@ Future<StreamManifest> getManifestWithFallback(
         probeOffset = probed;
       }
 
-      _songClients[songId] = client;
-      _lastGoodClientKey = key;
+      return _LadderHit(
+        manifest: manifest,
+        client: client,
+        key: key,
+        path: path,
+        latencyMs: attempt.elapsedMs,
+        probeOffset: probeOffset,
+      );
+    },
+    onSuccess: (index, hit) {
+      // Side effects only for the rung that actually won the race; a slower
+      // loser must not overwrite the identity playback uses for headers.
+      _songClients[songId] = hit.client;
+      _lastGoodClientKey = hit.key;
       _unplayableUntil.remove(songId);
       developer.log(
-        'stream timing: $path $key ok for $songId in '
-        '${DateTime.now().difference(started).inMilliseconds}ms',
+        'stream timing: ${hit.path} ${hit.key} ok for $songId in '
+        '${hit.latencyMs}ms',
         name: 'StreamClients',
       );
       recordStreamAttempt(
         StreamAttempt(
           songId: songId,
-          client: key,
+          client: hit.key,
           ok: true,
-          latencyMs: DateTime.now().difference(started).inMilliseconds,
-          usedTokens: client.poToken != null,
-          probeBytes: probeOffset,
+          latencyMs: hit.latencyMs,
+          usedTokens: hit.client.poToken != null,
+          probeBytes: hit.probeOffset,
         ),
       );
-      return manifest;
-    } catch (error, stackTrace) {
+    },
+    onError: (index, error, stackTrace) {
+      final attempt = attempts[index];
+      if (attempt == null) return;
+      final elapsed = attempt.elapsedMs;
       developer.log(
-        'Client $key failed for $songId: $error',
+        'Client ${attempt.key} failed for $songId: $error',
         name: 'StreamClients',
       );
       developer.log(
-        'stream timing: $path $key failed for $songId in '
-        '${DateTime.now().difference(started).inMilliseconds}ms: $error',
+        'stream timing: ${attempt.path} ${attempt.key} failed for $songId in '
+        '${elapsed}ms: $error',
         name: 'StreamClients',
       );
       recordStreamAttempt(
         StreamAttempt(
           songId: songId,
-          client: key,
+          client: attempt.key,
           ok: false,
-          latencyMs: DateTime.now().difference(started).inMilliseconds,
+          latencyMs: elapsed,
           reason: '$error',
-          usedTokens: baseClient.isWebPoClient && webPoTokensEnabled.value,
+          usedTokens:
+              attempt.baseClient.isWebPoClient && webPoTokensEnabled.value,
         ),
       );
-      lastError = error;
-      lastStack = stackTrace;
-      // "Video is unplayable" is an answer about the id, not this client.
-      // Stop here so the queue skips in seconds instead of trying every
-      // identity for half a minute.
-      if (_isGloballyUnplayable(error)) break;
-    }
-  }
+    },
+  );
 
+  if (result.succeeded) return result.value!.manifest;
+
+  final lastError = result.error;
   if (lastError != null) {
     developer.log(
       'stream timing: ladder exhausted for $songId after '
@@ -485,7 +571,10 @@ Future<StreamManifest> getManifestWithFallback(
       name: 'StreamClients',
     );
     if (_isDefinitiveRefusal(lastError)) _markUnplayable(songId);
-    Error.throwWithStackTrace(lastError, lastStack!);
+    Error.throwWithStackTrace(
+      lastError,
+      result.stackTrace ?? StackTrace.current,
+    );
   }
   developer.log(
     'stream timing: ladder exhausted for $songId (no client left)',
