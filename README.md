@@ -88,7 +88,7 @@
 </tr>
 </table>
 
-### Android 7.0+ and Flutter desktop
+### Android 7.0+
 
 <table>
 <tr>
@@ -99,10 +99,10 @@
   <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-universal-release.apk"><b>Download APK</b></a></p>
 </td>
 <td width="33%" valign="top">
-  <h4>Other builds</h4>
+  <h4>Releases</h4>
   <ul>
-    <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-windows-x64.zip"><b>Flutter Windows build</b></a> — the Flutter codebase's own desktop build (x64), separate from the native WinUI app above.</li>
     <li><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases">All releases</a> — notes, older versions and every asset.</li>
+    <li>Windows desktop releases come from the native WinUI app above, not this Flutter codebase.</li>
   </ul>
 </td>
 <td width="33%" valign="top">
@@ -469,7 +469,7 @@ flutter test
 flutter build apk --release --android-skip-build-dependency-validation
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The workflow at [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) runs analysis and tests, builds the universal APK and the Flutter Windows desktop build, and publishes a GitHub Release when a `v*` tag is pushed:
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The workflow at [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) runs analysis and tests, builds the universal APK, and publishes a GitHub Release when a `v*` tag is pushed (Windows desktop builds are released separately from the native WinUI app):
 
 ```bash
 git tag -a v1.5.8 -m "FluentMusic v1.5.8"
@@ -492,7 +492,7 @@ A smaller ARM64-only workflow is also available from the Actions tab.
 | `android/`, `windows/`, `linux/` | Platform runners. |
 | `docs/images/` | README artwork, including the Windows app screenshots. |
 | `test/` | Unit and widget tests. |
-| `.github/workflows/` | CI: analysis, universal APK, Flutter Windows build and releases. |
+| `.github/workflows/` | CI: analysis, universal APK and Android releases. |
 
 <a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/tree/winui"><b><code>winui</code> — native Windows app</b></a>
 

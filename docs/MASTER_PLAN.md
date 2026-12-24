@@ -262,7 +262,8 @@ Implemented:
   backup"/"Import library backup", privacy note); account remains optional and
   guest/local mode works 100%.
 - Release config: `CloudSyncConfig` keys stay `String.fromEnvironment`;
-  `.github/workflows/build-apk.yml` (APK + Windows) and
+  `.github/workflows/build-apk.yml` (APK only; Flutter Windows build removed —
+  native WinUI repo owns Windows desktop releases) and
   `.github/workflows/build-arm64-apk.yml` forward optional
   `--dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}` and
   `--dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}` (empty =
@@ -320,6 +321,11 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   portable-settings sync, Windows-compatible zip backup + legacy `.json` import,
   hard 2-minute update checks and release workflow Supabase vars/secrets;
   release workflows forward optional Supabase dart-defines (empty = local mode).
+- Platform direction: Flutter repo workflow builds Android APK only; the
+  `build-windows` job (Flutter Windows desktop) was removed and the release
+  body no longer publishes `FluentMusic-windows-x64.zip`. Windows desktop
+  releases are produced from the native WinUI repo and must be released
+  alongside the Android APK.
 
 ## 5. Phases
 
@@ -327,7 +333,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 |---|---|---|
 | **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
 | **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` passed |
-| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` passed |
+| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` passed; Android-only release workflow (WinUI owns Windows) |
 
 ## 6. Acceptance criteria (global)
 

@@ -14,6 +14,7 @@
 - No Android SDK on this host (`ANDROID_HOME` unset), so APK/Kotlin compilation is validated by CI / static checks only.
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
 - Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.7` assets) — **do not push without user confirmation**.
+- **Platform direction (user decision):** Flutter repo builds **Android APK only**; the Flutter Windows desktop build has been removed from `build-apk.yml` (2026-12-24). Windows desktop releases come from the native WinUI repo (`C:\Rough\Antigravity\FluentMusic-Windows`, read-only reference) and must be shipped alongside the Android APK. Current in-flight build run `51562981946` (from `c48ee90`) was allowed to finish only to obtain its APK artifact.
 
 ## Current phase: Phase 3 complete (W2/W9/W11 + docs; CI passed; main still unpushed)
 
