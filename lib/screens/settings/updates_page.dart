@@ -14,10 +14,13 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:musify/screens/settings/settings_subpages.dart'
     show buildGlassBackButton, buildSubpageBackground;
 import 'package:musify/services/app_info.dart';
+import 'package:musify/services/updates/update_download_service.dart';
+import 'package:musify/services/updates/update_format.dart';
 import 'package:musify/services/updates/update_models.dart';
 import 'package:musify/services/updates/update_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/url_launcher.dart';
+import 'package:musify/widgets/updates/update_install_flow.dart';
 import 'package:musify/widgets/updates/update_prompt.dart';
 
 class UpdatesSettingsPage extends StatefulWidget {
@@ -39,6 +42,7 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
     super.initState();
     _autoChecks = UpdateService.instance.autoChecksEnabled;
     _lastChecked = UpdateService.instance.lastCheckedAt;
+    UpdateDownloadService.instance.refreshDownloaded();
     UpdateService.instance.currentVersion().then((version) {
       if (!mounted) return;
       setState(() {
@@ -57,6 +61,12 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
       setState(() => _lastChecked = result.checkedAt);
       if (result.updateAvailable) {
         await UpdatePrompt.show(context, result);
+        if (!mounted) return;
+        UpdateDownloadService.instance.refreshDownloaded();
+        setState(
+          () => _lastChecked =
+              UpdateService.instance.lastCheckedAt ?? result.checkedAt,
+        );
       } else {
         showToast(context, 'You are on the latest version.');
       }
@@ -72,6 +82,12 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
   Future<void> _toggleAutoChecks(bool value) async {
     setState(() => _autoChecks = value);
     await UpdateService.instance.setAutoChecksEnabled(value);
+  }
+
+  Future<void> _installDownloaded(DownloadedUpdate update) async {
+    await UpdateInstallFlow.installDownloaded(context, update);
+    if (!mounted) return;
+    UpdateDownloadService.instance.refreshDownloaded();
   }
 
   @override
@@ -91,112 +107,136 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
           style: TextStyle(fontWeight: FontWeight.bold, color: titleColor),
         ),
       ),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: Image.asset(
-              updateHeroAsset,
-              height: 190,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              alignment: const Alignment(0, -0.3),
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'FluentMusic $_currentVersion',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: titleColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _lastChecked == null
-                ? 'Updates come directly from GitHub Releases.'
-                : 'Last checked ${_relativeTime(_lastChecked!)}.',
-            style: TextStyle(fontSize: 13, color: subtitleColor),
-          ),
-          const SizedBox(height: 20),
-          _UpdateCard(
-            children: [
-              _UpdateRow(
-                icon: CupertinoIcons.arrow_down_circle_fill,
-                tint: const Color(0xFFFF2D55),
-                title: 'Automatic checks',
-                subtitle: 'Every 2 minutes while the app is open and online',
-                trailing: CupertinoSwitch(
-                  value: _autoChecks,
-                  activeTrackColor: const Color(0xFFFF2D55),
-                  onChanged: _toggleAutoChecks,
-                ),
+      body: ValueListenableBuilder<DownloadedUpdate?>(
+        valueListenable: UpdateDownloadService.instance.downloadedNotifier,
+        builder: (context, downloaded, _) => ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Image.asset(
+                updateHeroAsset,
+                height: 190,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, -0.3),
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
-              _divider(isDark),
-              _UpdateRow(
-                icon: CupertinoIcons.arrow_clockwise,
-                tint: const Color(0xFF0A84FF),
-                title: 'Check for updates',
-                subtitle: 'Fetch the latest release from GitHub',
-                onTap: _checking ? null : _checkNow,
-                trailing: _checking
-                    ? const CupertinoActivityIndicator(radius: 9)
-                    : Icon(
-                        CupertinoIcons.chevron_forward,
-                        size: 15,
-                        color: subtitleColor.withValues(alpha: 0.7),
-                      ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'FluentMusic $_currentVersion',
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: titleColor,
               ),
-              _divider(isDark),
-              _UpdateRow(
-                icon: CupertinoIcons.tag_fill,
-                tint: const Color(0xFFFF3B30),
-                title: 'Current version',
-                subtitle: 'Build $_buildNumber · $_currentVersion',
-                trailing: Text(
-                  'v$_currentVersion',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: subtitleColor,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _lastChecked == null
+                  ? 'Updates come directly from GitHub Releases.'
+                  : 'Last checked ${_relativeTime(_lastChecked!)}.',
+              style: TextStyle(fontSize: 13, color: subtitleColor),
+            ),
+            const SizedBox(height: 20),
+            _UpdateCard(
+              children: [
+                _UpdateRow(
+                  icon: CupertinoIcons.arrow_down_circle_fill,
+                  tint: const Color(0xFFFF2D55),
+                  title: 'Automatic checks',
+                  subtitle: 'Every 2 minutes and whenever you open the app',
+                  trailing: CupertinoSwitch(
+                    value: _autoChecks,
+                    activeTrackColor: const Color(0xFFFF2D55),
+                    onChanged: _toggleAutoChecks,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _UpdateCard(
-            children: [
-              _UpdateRow(
-                icon: CupertinoIcons.square_arrow_up,
-                tint: const Color(0xFF32D74B),
-                title: 'All releases',
-                subtitle: 'Notes, older versions and Windows builds',
-                onTap: () => launchURL(Uri.parse(updateReleasesPage)),
-                trailing: Icon(
-                  CupertinoIcons.chevron_forward,
-                  size: 15,
-                  color: subtitleColor.withValues(alpha: 0.7),
+                _divider(isDark),
+                _UpdateRow(
+                  icon: CupertinoIcons.arrow_clockwise,
+                  tint: const Color(0xFF0A84FF),
+                  title: 'Check for updates',
+                  subtitle: 'Fetch the latest release from GitHub',
+                  onTap: _checking ? null : _checkNow,
+                  trailing: _checking
+                      ? const CupertinoActivityIndicator(radius: 9)
+                      : Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: 15,
+                          color: subtitleColor.withValues(alpha: 0.7),
+                        ),
                 ),
+                _divider(isDark),
+                _UpdateRow(
+                  icon: CupertinoIcons.tag_fill,
+                  tint: const Color(0xFFFF3B30),
+                  title: 'Current version',
+                  subtitle: 'Build $_buildNumber · $_currentVersion',
+                  trailing: Text(
+                    'v$_currentVersion',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: subtitleColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (downloaded != null) ...[
+              const SizedBox(height: 14),
+              _UpdateCard(
+                children: [
+                  _UpdateRow(
+                    icon: CupertinoIcons.arrow_down_doc_fill,
+                    tint: const Color(0xFF32D74B),
+                    title: 'Update v${downloaded.version} ready',
+                    subtitle:
+                        '${formatBytes(downloaded.sizeBytes)} · Tap to install',
+                    onTap: () => _installDownloaded(downloaded),
+                    trailing: Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 15,
+                      color: subtitleColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'FluentMusic checks the public GitHub Releases API. No account, '
-            'device id or listening data is sent with an update check.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.45,
-              color: subtitleColor.withValues(alpha: 0.8),
+            const SizedBox(height: 14),
+            _UpdateCard(
+              children: [
+                _UpdateRow(
+                  icon: CupertinoIcons.square_arrow_up,
+                  tint: const Color(0xFF32D74B),
+                  title: 'All releases',
+                  subtitle: 'Notes, older versions and Windows builds',
+                  onTap: () => launchURL(Uri.parse(updateReleasesPage)),
+                  trailing: Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 15,
+                    color: subtitleColor.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            Text(
+              'FluentMusic checks the public GitHub Releases feed and can '
+              'download and install Android updates in the app. No account, '
+              'device id or listening data is sent with an update check.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: subtitleColor.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

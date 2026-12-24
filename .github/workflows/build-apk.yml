@@ -181,8 +181,10 @@ jobs:
             - `FluentMusic-universal-release.apk` — one universal build for all devices
 
             ## Updates
-            - In-app update checks now come directly from GitHub Releases
-            - Automatic 2-minute check and manual check live in **Settings → Updates**
+            - Update checks now use the public GitHub Releases Atom feed (no anonymous API rate limit) with ETag revalidation
+            - Checks run immediately whenever you open or resume the app, plus every 2 minutes while online; manual check lives in **Settings → Updates**
+            - **Download & install Android updates in the app**: live progress, automatic retry, resume for interrupted downloads, size/SHA-256 verification and Android installer hand-off
+            - If Android asks for "install unknown apps", FluentMusic returns to the installer automatically after you allow it
             - Announcements stay separate, so a stale `check.json` can never block updates
 
             See the full changelog at https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases

@@ -11,10 +11,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show Theme;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'package:musify/services/updates/update_download_service.dart';
 import 'package:musify/services/updates/update_models.dart';
 import 'package:musify/services/updates/update_service.dart';
-import 'package:musify/utilities/flutter_toast.dart';
-import 'package:musify/utilities/url_launcher.dart';
+import 'package:musify/utilities/platform_utils.dart';
+import 'package:musify/widgets/updates/update_install_flow.dart';
 
 /// The single update prompt used by both the automatic and manual checks.
 /// It is built on [GlassDialog] so it inherits the active glass theme, and it
@@ -30,52 +31,64 @@ class UpdatePrompt {
   ) async {
     if (_visible || !result.updateAvailable) return;
     _visible = true;
-    await UpdateService.instance.markPrompted(result.release.version);
+    try {
+      await UpdateService.instance.markPrompted(result.release.version);
+      if (!context.mounted) return;
+      final downloadedReady =
+          UpdateDownloadService.instance.downloadedFor(
+            result.release.version,
+          ) !=
+          null;
+      final downloadLabel = downloadedReady
+          ? 'Install update'
+          : isAndroidPlatform
+          ? 'Download & install'
+          : 'Download';
+      // GlassDialog pushes on the root navigator even when the caller lives in
+      // a nested tab navigator (for example Settings → Updates), so pop the
+      // dialog through that same navigator.
+      final navigator = Navigator.of(context, rootNavigator: true);
 
-    final action = await GlassDialog.show<String>(
-      context: context,
-      title: 'Update available',
-      message:
-          'FluentMusic ${result.release.version} is ready. You are on ${result.currentVersion}.',
-      maxWidth: 400,
-      barrierDismissible: true,
-      content: _UpdateDialogContent(result: result),
-      actions: [
-        GlassDialogAction(
-          label: 'Later',
-          onPressed: () => Navigator.of(context).pop('later'),
-        ),
-        GlassDialogAction(
-          label: 'Skip',
-          onPressed: () => Navigator.of(context).pop('skip'),
-        ),
-        GlassDialogAction(
-          label: 'Download',
-          isPrimary: true,
-          onPressed: () => Navigator.of(context).pop('download'),
-        ),
-      ],
-    );
+      final action = await GlassDialog.show<String>(
+        context: context,
+        title: 'Update available',
+        message:
+            'FluentMusic ${result.release.version} is ready. You are on ${result.currentVersion}.',
+        maxWidth: 400,
+        barrierDismissible: true,
+        content: _UpdateDialogContent(result: result),
+        actions: [
+          GlassDialogAction(
+            label: 'Later',
+            onPressed: () => navigator.pop('later'),
+          ),
+          GlassDialogAction(
+            label: 'Skip',
+            onPressed: () => navigator.pop('skip'),
+          ),
+          GlassDialogAction(
+            label: downloadLabel,
+            isPrimary: true,
+            onPressed: () => navigator.pop('download'),
+          ),
+        ],
+      );
 
-    _visible = false;
-
-    switch (action) {
-      case 'download':
-        final url = result.downloadUrl;
-        try {
-          await launchURL(Uri.parse(url));
-        } catch (_) {
+      switch (action) {
+        case 'download':
           if (context.mounted) {
-            showToast(context, 'Could not open the download link.');
+            await UpdateInstallFlow.downloadAndInstall(context, result);
           }
-        }
-        break;
-      case 'skip':
-        await UpdateService.instance.skipVersion(result.release.version);
-        break;
-      case 'later':
-        await UpdateService.instance.remindLater();
-        break;
+          break;
+        case 'skip':
+          await UpdateService.instance.skipVersion(result.release.version);
+          break;
+        case 'later':
+          await UpdateService.instance.remindLater();
+          break;
+      }
+    } finally {
+      _visible = false;
     }
   }
 }

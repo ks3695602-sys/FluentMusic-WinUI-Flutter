@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.9+23 - Reliable updates, instant open checks and in-app APK install
+
+### Update checks
+- Switched update checks from the rate-limited GitHub REST API to the public GitHub Releases Atom feed with ETag / `304 Not Modified` requests and one quiet retry, so the 2-minute cadence keeps working on shared carrier IPs.
+- Opening or resuming FluentMusic now checks for a new release immediately instead of waiting for the next timer tick; the 2-minute periodic check stays for long sessions, and coming back online also triggers a check.
+- Manual checks in **Settings → Updates** now report the real error when GitHub cannot be reached instead of silently showing a stale cached result.
+
+### In-app download and install (Android)
+- New in-app update flow: tap **Download & install** to fetch `FluentMusic-universal-release.apk` inside FluentMusic with live percentage, transfer speed and byte progress.
+- Interrupted or cancelled downloads resume with HTTP `Range` requests, and transient failures retry automatically (up to 3 attempts with backoff).
+- Downloads are verified before install: exact size, APK header magic and SHA-256 digest when GitHub provides one.
+- Finished APKs are stored in app-private storage and appear in **Settings → Updates** as "Update vX ready · Tap to install"; the update prompt switches to **Install update** when the APK is already downloaded.
+- Tapping install hands the APK to Android's package installer through a `FileProvider` URI. If "install unknown apps" permission is missing, FluentMusic opens the permission screen and continues the install automatically when you return.
+- Skipped or postponed update prompts clear once that update is downloaded, and old or installed APKs are cleaned up at startup.
+
+### Also in this release
+- Update prompt artwork, notes and release filtering (Windows tags, prereleases and showcase builds stay hidden) now come from the shared Atom feed.
+- Added unit tests for the Atom feed parser, version/asset selection, update cadence/open checks and download formatting/Content-Range helpers.
+
 ## 1.5.8+22 - Launcher icon fix, welcome replay and real Top Picks artwork
 
 ### Home and artwork

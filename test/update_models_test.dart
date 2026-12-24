@@ -69,6 +69,37 @@ void main() {
       expect(release.assets, hasLength(1));
       expect(release.assets.first.sizeBytes, 12345);
     });
+
+    test('keeps assets when rehydrating Hive-style maps from cache', () {
+      final cached = <dynamic, dynamic>{
+        'tag_name': 'v1.5.8',
+        'name': 'FluentMusic v1.5.8',
+        'body': 'notes',
+        'html_url': 'https://example.com/release',
+        'published_at': '2026-12-24T11:43:44Z',
+        'prerelease': false,
+        'draft': false,
+        'assets': [
+          <dynamic, dynamic>{
+            'name': 'FluentMusic-universal-release.apk',
+            'browser_download_url':
+                'https://example.com/FluentMusic-universal-release.apk',
+            'size': 58785541,
+            'digest': 'sha256:abc',
+          },
+        ],
+      };
+
+      final release = UpdateRelease.fromJson(Map<String, dynamic>.from(cached));
+
+      expect(release.assets, hasLength(1));
+      expect(release.assets.single.sizeBytes, 58785541);
+      expect(release.assets.single.digest, 'sha256:abc');
+      expect(
+        selectAsset(release, android: true, windows: false)?.downloadUrl,
+        'https://example.com/FluentMusic-universal-release.apk',
+      );
+    });
   });
 
   group('selectAsset', () {

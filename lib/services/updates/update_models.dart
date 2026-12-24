@@ -71,8 +71,10 @@ class UpdateRelease {
       prerelease: json['prerelease'] == true,
       draft: json['draft'] == true,
       assets: (json['assets'] as List<dynamic>? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(UpdateAsset.fromJson)
+          .whereType<Map<dynamic, dynamic>>()
+          .map(
+            (asset) => UpdateAsset.fromJson(Map<String, dynamic>.from(asset)),
+          )
           .where((asset) => asset.downloadUrl.isNotEmpty)
           .toList(growable: false),
     );
@@ -142,6 +144,21 @@ class UpdateCheckException implements Exception {
   String toString() => message;
 }
 
+/// An Android APK that finished downloading and is ready to install in-app.
+class DownloadedUpdate {
+  const DownloadedUpdate({
+    required this.version,
+    required this.path,
+    required this.sizeBytes,
+    this.downloadedAt,
+  });
+
+  final String version;
+  final String path;
+  final int sizeBytes;
+  final DateTime? downloadedAt;
+}
+
 String cleanVersion(String raw) {
   var value = raw.trim();
   if (value.startsWith('v') || value.startsWith('V')) {
@@ -199,9 +216,10 @@ class _ParsedVersion implements Comparable<_ParsedVersion> {
 
 /// Whether [release] is a published stable build for the current platform.
 ///
-/// The combined repository hosts both Android releases (`v1.5.7`) and Windows
-/// prereleases (`win-v0.5.0`). Prereleases, drafts and platform-specific tags
-/// for another platform must never be offered as an app update.
+/// The combined repository hosts Android releases (`v1.5.8`), Windows
+/// prereleases (`win-v0.5.0`) and showcase builds. Prereleases, drafts and
+/// platform-specific tags for another platform must never be offered as an
+/// app update.
 bool isReleaseEligible(UpdateRelease release, {bool? android, bool? windows}) {
   if (release.prerelease || release.draft) return false;
 

@@ -1,15 +1,20 @@
 package com.fluentmusic.app
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : AudioServiceActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +55,105 @@ class MainActivity : AudioServiceActivity() {
           else -> result.notImplemented()
         }
       }
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_UPDATE_CHANNEL)
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "getUpdateDirectory" -> result.success(updateDirectory().absolutePath)
+          "canInstallPackages" -> result.success(canInstallPackages())
+          "openInstallPermissionSettings" -> result.success(openInstallPermissionSettings())
+          "installApk" -> {
+            val path = call.argument<String>("path")
+            if (path.isNullOrBlank()) {
+              result.error("invalid_args", "Missing APK path", null)
+            } else {
+              try {
+                installApk(path)
+                result.success(true)
+              } catch (_: SecurityException) {
+                result.error(
+                  "permission_required",
+                  "Allow FluentMusic to install unknown apps, then try again.",
+                  null,
+                )
+              } catch (_: IllegalArgumentException) {
+                result.error(
+                  "invalid_path",
+                  "The downloaded update file is not valid.",
+                  null,
+                )
+              } catch (_: Exception) {
+                result.error(
+                  "install_failed",
+                  "Android could not open the installer.",
+                  null,
+                )
+              }
+            }
+          }
+          else -> result.notImplemented()
+        }
+      }
+  }
+
+  /** App-private folder where the Dart downloader stores update APKs. */
+  private fun updateDirectory(): File {
+    val dir = File(filesDir, "updates")
+    if (!dir.exists()) dir.mkdirs()
+    return dir
+  }
+
+  /** Whether this app is allowed to launch the package installer. */
+  private fun canInstallPackages(): Boolean {
+    return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+      packageManager.canRequestPackageInstalls()
+  }
+
+  /** Opens the "install unknown apps" screen for FluentMusic. */
+  private fun openInstallPermissionSettings(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+    return try {
+      startActivity(
+        Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:$packageName"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      )
+      true
+    } catch (_: Exception) {
+      try {
+        startActivity(
+          Intent(Settings.ACTION_SECURITY_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+  }
+
+  /**
+   * Launches Android's package installer for an APK inside [updateDirectory].
+   *
+   * The file is exposed through a FileProvider content URI with a temporary
+   * read grant, so no external-storage permission is needed.
+   */
+  private fun installApk(path: String) {
+    if (!canInstallPackages()) {
+      throw SecurityException("Install permission required")
+    }
+    val directory = updateDirectory().canonicalFile
+    val apk = File(path).canonicalFile
+    if (!apk.isFile || !apk.path.startsWith(directory.path + File.separator)) {
+      throw IllegalArgumentException("APK is outside the update directory")
+    }
+    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(uri, "application/vnd.android.package-archive")
+      clipData = ClipData.newRawUri("update", uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    startActivity(intent)
   }
 
   /** The alias currently exposed to the launcher, falling back to default. */
@@ -157,6 +261,7 @@ class MainActivity : AudioServiceActivity() {
 
   companion object {
     private const val APP_ICON_CHANNEL = "com.fluentmusic.app/app_icon"
+    private const val APP_UPDATE_CHANNEL = "com.fluentmusic.app/app_update"
     private const val DEFAULT_ICON_STYLE = "default-liquid"
     private const val DEFAULT_ICON_ALIAS =
       "com.fluentmusic.app.icons.IconDefaultLiquid"

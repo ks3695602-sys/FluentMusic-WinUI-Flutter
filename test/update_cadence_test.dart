@@ -31,6 +31,24 @@ void main() {
     );
   }
 
+  bool openAllowed({
+    bool autoChecksEnabled = true,
+    bool offline = false,
+    bool fdroidBuild = false,
+    bool appResumed = true,
+    DateTime? lastAttemptAt,
+    DateTime? at,
+  }) {
+    return shouldRunOpenUpdateCheck(
+      autoChecksEnabled: autoChecksEnabled,
+      offline: offline,
+      fdroidBuild: fdroidBuild,
+      appResumed: appResumed,
+      lastAttemptAt: lastAttemptAt,
+      now: at ?? now,
+    );
+  }
+
   test('checks every two minutes while open and online', () {
     expect(kUpdateCheckInterval, const Duration(minutes: 2));
     expect(kUpdateCacheTtl, kUpdateCheckInterval);
@@ -61,4 +79,42 @@ void main() {
   test('a clock moved backwards does not stall checks', () {
     expect(allowed(lastAttemptAt: now.add(const Duration(hours: 1))), isTrue);
   });
+
+  test(
+    'opening or resuming checks immediately instead of waiting 2 minutes',
+    () {
+      expect(kUpdateOpenDebounce, const Duration(seconds: 3));
+      expect(openAllowed(), isTrue);
+      expect(
+        openAllowed(lastAttemptAt: now.subtract(const Duration(seconds: 10))),
+        isTrue,
+      );
+      expect(
+        openAllowed(lastAttemptAt: now.subtract(const Duration(minutes: 1))),
+        isTrue,
+      );
+      expect(
+        openAllowed(lastAttemptAt: now.subtract(const Duration(seconds: 2))),
+        isFalse,
+      );
+      expect(
+        openAllowed(lastAttemptAt: now.subtract(const Duration(seconds: 3))),
+        isTrue,
+      );
+      expect(
+        openAllowed(lastAttemptAt: now.add(const Duration(seconds: 30))),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'open checks still respect toggle, offline mode, F-Droid, lifecycle',
+    () {
+      expect(openAllowed(autoChecksEnabled: false), isFalse);
+      expect(openAllowed(offline: true), isFalse);
+      expect(openAllowed(fdroidBuild: true), isFalse);
+      expect(openAllowed(appResumed: false), isFalse);
+    },
+  );
 }

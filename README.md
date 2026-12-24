@@ -13,7 +13,7 @@
 **A fast, liquid-glass YouTube Music player — native on Windows 11 with WinUI 3, and on Android with Flutter.**
 
 [![Windows 0.5.0](https://img.shields.io/badge/Windows-0.5.0-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/tag/win-v0.5.0)
-[![Android 1.5.8](https://img.shields.io/badge/Android-1.5.8-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest)
+[![Android 1.5.9](https://img.shields.io/badge/Android-1.5.9-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![License](https://img.shields.io/github/license/ks3695602-sys/FluentMusic-WinUI-Flutter?style=for-the-badge&labelColor=0d1117&color=FA2D48)](LICENSE)
@@ -94,7 +94,7 @@
 <tr>
 <td width="34%" valign="top">
   <img src="docs/images/fluentmusic-icon.png" width="56" alt="FluentMusic for Android" />
-  <h4>FluentMusic for Android 1.5.8</h4>
+  <h4>FluentMusic for Android 1.5.9</h4>
   <p><b>Universal APK</b> — one build for ARM and ARM64 phones. No account required.</p>
   <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-universal-release.apk"><b>Download APK</b></a></p>
 </td>
@@ -112,6 +112,7 @@
     <li>Open it on your phone.</li>
     <li>If prompted, allow your browser or file manager to <b>install unknown apps</b>.</li>
     <li>Install and open FluentMusic.</li>
+    <li>Later updates download and install right inside the app from <b>Settings → Updates</b>.</li>
   </ol>
 </td>
 </tr>
@@ -363,7 +364,7 @@ on the `winui` branch for the Windows list of changes.
 - **Zip backup export/import** matching the Windows/Android backup format (`.zip`), plus legacy `.json` snapshot import — library + portable settings in one file.
 - **Full Hive backup and restore** for user data and settings.
 - **Optional Supabase cloud sync** using build-time keys — never shipped in the repo. Release workflows forward optional `SUPABASE_URL` / `SUPABASE_ANON_KEY` values when configured.
-- **Automatic update checks every 2 minutes** while the app is open and online (toggle in Settings → Updates; F-Droid builds stay manual).
+- **In-app Android updates** — checks immediately on every open/resume and every 2 minutes while online, downloads the APK with live progress, resume and retry, then hands it to Android's installer (Settings → Updates; F-Droid builds stay manual).
 - **Search history toggle**, pause-on-disconnect and auto-resume controls.
 - **Provider attribution** preserved in the lyrics UI and third-party notices.
 

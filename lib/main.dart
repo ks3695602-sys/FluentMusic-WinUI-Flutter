@@ -42,6 +42,8 @@ import 'package:musify/services/announcements/announcement_service.dart';
 import 'package:musify/services/app_info.dart';
 import 'package:musify/services/app_messenger.dart';
 import 'package:musify/services/updates/update_cadence.dart';
+import 'package:musify/services/updates/update_download_service.dart';
+import 'package:musify/services/updates/update_installer.dart';
 import 'package:musify/services/updates/update_service.dart';
 import 'package:musify/widgets/updates/update_prompt.dart';
 import 'package:musify/services/ytmusic_auth_service.dart';
@@ -187,21 +189,30 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
       );
     }
 
-    if (!isFdroidBuild) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startAutoUpdateChecks();
-      });
-    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        UpdateDownloadService.instance.reconcileDownloadedUpdate(
+          currentVersion: AppInfo.version,
+        ),
+      );
+      if (!isFdroidBuild) _startAutoUpdateChecks();
+    });
   }
 
-  /// Starts the 2-minute update timer and runs a check right away if due.
-  void _startAutoUpdateChecks() {
+  /// Starts the 2-minute update timer and runs an immediate open/resume check.
+  void _startAutoUpdateChecks({bool checkImmediately = true}) {
     _updateTimer?.cancel();
     if (isFdroidBuild) return;
+    // Kick off the open check before arming the timer so `_lastUpdateAttemptAt`
+    // is recorded first; otherwise the first tick can land a fraction of a
+    // second short of the 2-minute throttle and skip a cycle.
+    if (checkImmediately) {
+      unawaited(_maybeCheckForUpdates(onOpen: true));
+    }
     _updateTimer = Timer.periodic(kUpdateCheckInterval, (_) {
       unawaited(_maybeCheckForUpdates());
     });
-    unawaited(_maybeCheckForUpdates());
   }
 
   void _stopAutoUpdateChecks() {
@@ -209,22 +220,32 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
     _updateTimer = null;
   }
 
-  Future<void> _maybeCheckForUpdates() async {
+  Future<void> _maybeCheckForUpdates({bool onOpen = false}) async {
     if (_updateCheckInFlight) return;
-    if (!shouldRunAutoUpdateCheck(
-      autoChecksEnabled: UpdateService.instance.autoChecksEnabled,
-      offline: offlineMode.value,
-      fdroidBuild: isFdroidBuild,
-      appResumed: _lifecycleState == AppLifecycleState.resumed,
-      lastAttemptAt: _lastUpdateAttemptAt,
-    )) {
-      return;
-    }
+    final allowed = onOpen
+        ? shouldRunOpenUpdateCheck(
+            autoChecksEnabled: UpdateService.instance.autoChecksEnabled,
+            offline: offlineMode.value,
+            fdroidBuild: isFdroidBuild,
+            appResumed: _lifecycleState == AppLifecycleState.resumed,
+            lastAttemptAt: _lastUpdateAttemptAt,
+          )
+        : shouldRunAutoUpdateCheck(
+            autoChecksEnabled: UpdateService.instance.autoChecksEnabled,
+            offline: offlineMode.value,
+            fdroidBuild: isFdroidBuild,
+            appResumed: _lifecycleState == AppLifecycleState.resumed,
+            lastAttemptAt: _lastUpdateAttemptAt,
+          );
+    if (!allowed) return;
 
     _updateCheckInFlight = true;
     _lastUpdateAttemptAt = DateTime.now();
     try {
-      final result = await UpdateService.instance.checkForUpdates();
+      // The timer already enforces the cadence; bypass the short result cache
+      // so a check finishing just after a timer tick does not skip the next
+      // cycle. Conditional ETag requests keep this cheap.
+      final result = await UpdateService.instance.checkForUpdates(force: true);
       if (!mounted || !result.updateAvailable) return;
       if (!UpdateService.instance.shouldPrompt(result)) return;
       await UpdatePrompt.show(NavigationManager().context, result);
@@ -267,10 +288,16 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
     _lifecycleState = state;
     if (state == AppLifecycleState.resumed) {
       if (isMobilePlatform) unawaited(_setImmersiveSystemUi());
-      // Resume the automatic update cadence once the app is back in front.
-      if (!isFdroidBuild && _updateTimer == null) {
-        _startAutoUpdateChecks();
+      // Opening or returning to the app always runs a fresh check right away,
+      // not just when the next 2-minute timer tick happens to be due.
+      if (!isFdroidBuild) {
+        if (_updateTimer == null) {
+          _startAutoUpdateChecks();
+        } else {
+          unawaited(_maybeCheckForUpdates(onOpen: true));
+        }
       }
+      unawaited(_resumePendingUpdateInstall());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
@@ -307,6 +334,39 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
   void _onOfflineModeChanged() {
     // Force rebuild when offline mode changes
     setState(() {});
+    if (!offlineMode.value &&
+        !isFdroidBuild &&
+        _lifecycleState == AppLifecycleState.resumed) {
+      // Coming back online should not wait for the next periodic tick.
+      if (_updateTimer == null) {
+        _startAutoUpdateChecks();
+      } else {
+        unawaited(_maybeCheckForUpdates(onOpen: true));
+      }
+    }
+  }
+
+  Future<void> _resumePendingUpdateInstall() async {
+    if (!isAndroidPlatform) return;
+    try {
+      final result = await UpdateInstaller.instance.resumePendingInstall();
+      if (result == null || !mounted) return;
+      if (result.launched) {
+        _showUpdateToast('Opening Android installer…');
+      } else if (result.message != null && result.message!.isNotEmpty) {
+        _showUpdateToast(result.message!);
+      }
+    } catch (_) {
+      // Continuing an install after a permission screen is best-effort.
+    }
+  }
+
+  void _showUpdateToast(String message) {
+    try {
+      showToast(NavigationManager().context, message);
+    } catch (_) {
+      // The navigator may not be ready during early lifecycle transitions.
+    }
   }
 
   @override
@@ -499,6 +559,9 @@ Future<void> initialisation() async {
     // theme before the first frame is built.
     glassConfigController.reloadFromStorage();
     updateLiquidGlassTheme();
+
+    // Restore any finished in-app update APK so Updates can offer Install.
+    UpdateDownloadService.instance.refreshDownloaded();
 
     // Restore the optional account session. Missing or corrupt data simply
     // means "guest mode", which is always fully usable.
