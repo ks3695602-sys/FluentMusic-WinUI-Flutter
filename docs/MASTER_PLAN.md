@@ -29,13 +29,13 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `caf4adb` release v1.5.8 (icon safe zone, replay welcome, Top Picks artwork, version bump) + post-release docs commit, on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; tag `v1.5.8` at `caf4adb`; `feat/phase1-parity` pushed; **main not pushed** |
+| HEAD | `23bd262` release v1.5.9 (Atom-feed update checks, open/resume checks, in-app APK download + install, version bump) + post-release docs commit, on top of `cd55e84` (v1.5.8 docs), `caf4adb` (v1.5.8 release), `83b608d` Android-only workflow, `8c1edd0` Phase 3; tag `v1.5.9` at `23bd262`; `feat/phase1-parity` pushed; **main not pushed** |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
-| Feature branch | `feat/phase1-parity` pushed through release `caf4adb` + docs commit; release run `51575299916` passed and published `v1.5.8`. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
+| Feature branch | `feat/phase1-parity` pushed through release `23bd262` + docs commit; release run `51641221541` passed and published `v1.5.9`; fast gate `51641167078` passed. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
-| App version | `pubspec.yaml`: `1.5.8+22` |
-| Combined releases | `v1.5.8` latest stable (Android APK from Flutter run `51575299916`; Windows releases come from WinUI repo separately); `win-v0.5.0` is a Windows prerelease |
+| App version | `pubspec.yaml`: `1.5.9+23` |
+| Combined releases | `v1.5.9` latest stable (Android APK from Flutter run `51641221541`: 58,892,625 bytes, SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`; Windows releases come from WinUI repo separately); `win-v0.5.0` is a Windows prerelease |
 
 ### CI / verification log
 
@@ -43,7 +43,13 @@ Scope rules:
 |---|---|---|---|
 | `51392943619` | `06f77a6` | Phase 1 + CI GTK/X11 deps | passed (analyze + full tests) |
 | `51394829670` | `becca08` | W7 lrc.red + provider picker (incl. `test/lrc_red_provider_test.dart`) | passed |
-| `51398642920` | `cc7b6b9` | W8 icon changer | pending at last check |
+| `51398642920` | `cc7b6b9` | W8 icon changer | passed |
+| `51534844443` | `2434ccc` | W5 song loading speed | passed |
+| `51561747662` | `8c1edd0` | Phase 3 (W2 + W9 + W11) | passed (analyze + full tests) |
+| `51575299916` | `caf4adb` | v1.5.8 tag Build & Release | passed (Analyze ✓ Test ✓ Build ✓ Release ✓) |
+| `51641167078` | `23bd262` | v1.5.9 fast branch gate | passed (Analyze + full tests) |
+| `51641221541` | `23bd262` | v1.5.9 tag Build & Release | passed (Analyze ✓ Test ✓ Build ✓ Release ✓) |
+| `51641221569` | `23bd262` | Liquid Glass Showcase release | passed (separate showcase release; v1.5.9 assets unchanged) |
 
 ## 3. User requirements (all must ship)
 
@@ -56,7 +62,8 @@ Scope rules:
 5. **Cross-device control/settings sync** (library + settings, Android ↔ Windows).
 6. **Premium, calm, Apple-like UI** — no “vibecoded” look.
 7. **Real About section** with dynamic version, links, licenses/credits.
-8. **Hard 2-minute auto-update** checks (GitHub Releases).
+8. **Hard 2-minute auto-update** checks (GitHub Releases), plus immediate
+   open/resume checks and in-app Android APK download/install (v1.5.9).
 9. **`lrc.red` lyrics provider**.
 10. **Welcome / setup screen**.
 11. **In-player lyrics provider changer**.
@@ -109,9 +116,16 @@ Phase 3 (done `8c1edd0`):
   offline, toggle and F-Droid; prompt cooldown honored; Updates page copy says
   "Every 2 minutes while the app is open and online"; `test/update_cadence_test.dart`
   (3 tests).
-- Optional in-app APK download/install flow with checksum verification where
-  possible; keep external GitHub link fallback. (Deferred—not required for the
-  2-minute cadence; external GitHub link fallback stays.)
+- **v1.5.9 (`23bd262`)**: switched checks to the public Releases Atom feed with
+  ETag/304 (`update_feed.dart`), added immediate open/resume/online checks
+  (`shouldRunOpenUpdateCheck`, 3 s open debounce), and shipped the in-app
+  Android APK download/install flow: `update_download_service.dart` (`.part`
+  Range resume, `Accept-Encoding: identity`, 3 retries, abortable cancel,
+  size/SHA-256/`PK` validation, startup reconcile), `update_installer.dart`
+  (FileProvider MethodChannel bridge, unknown-apps permission flow + pending
+  install auto-resume), `update_install_flow.dart` (progress dialog +
+  coordinator), `update_format.dart` (formatting helpers). Non-Android keeps
+  the external browser fallback; F-Droid builds stay manual.
 
 Acceptance: release list shows stable Android release, never a Windows
 prerelease; update check works from the combined repo; tests cover selection.
@@ -336,6 +350,15 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   APK run `51571392980` passed; release tag `v1.5.8` at `caf4adb`
   published via run `51575299916`; release APK SHA-256
   `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`.
+- Release `v1.5.9` `23bd262`: Atom-feed update checks with ETag/304, immediate
+  open/resume/online checks, in-app Android APK download + installer hand-off,
+  FileProvider config (`AndroidManifest.xml`, `res/xml/file_paths.xml`,
+  `MainActivity.kt` `app_update` channel), tests (`update_feed_test.dart`,
+  `update_format_test.dart`, extended cadence/model tests), version/docs bump to
+  `1.5.9+23`; tag `v1.5.9` published via run `51641221541` (non-draft /
+  non-prerelease, APK 58,892,625 bytes, SHA-256
+  `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`); old
+  v1.5.8 builds still discover v1.5.9 via the legacy REST check.
 
 ## 5. Phases
 
@@ -344,6 +367,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 | **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
 | **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` passed |
 | **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` passed; Android-only release workflow (WinUI owns Windows) |
+| **v1.5.9** | Reliable Atom-feed checks + open/resume checks, in-app APK download/install | Done `23bd262`; CI `51641167078` / `51641221541` passed; release published |
 
 ## 6. Acceptance criteria (global)
 
@@ -367,7 +391,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 ## 7. Risks / guardrails
 
 - **Release overwrite risk**: pushing `main` triggers `build-apk.yml` which may
-  update an existing release tag derived from pubspec (`1.5.8`). Confirm with user
+  update an existing release tag derived from pubspec (`1.5.9`). Confirm with user
   before pushing or bump version/protect release first.
 - **Vendored package edits**: `packages/liquid_glass_widgets` is in-repo; keep
   patches minimal and documented; never guess `Glass*` APIs without checking

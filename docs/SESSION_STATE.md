@@ -5,18 +5,18 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD = release `caf4adb` (`chore(release): FluentMusic v1.5.8`) + post-release docs commit; history on top of `0b4c9df` (quickfix follow-up + docs), `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Tag `v1.5.8` pushed at `caf4adb`; feature branch `feat/phase1-parity` pushed through the post-release docs commit; **GitHub Release `v1.5.8` published** (run `51575299916`: Analyze ✓ Test ✓ Build ✓ Release ✓), APK asset `FluentMusic-universal-release.apk` (58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`. CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed.
+- Branch: local `main`, HEAD = release `23bd262` (`chore(release): FluentMusic v1.5.9`) + post-release docs commit; history on top of `cd55e84` docs (v1.5.8 published), `caf4adb` (`chore(release): FluentMusic v1.5.8`), `0b4c9df` (quickfix follow-up + docs), `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Tag `v1.5.9` pushed at `23bd262`; feature branch `feat/phase1-parity` pushed through the release + post-release docs commit; **GitHub Release `v1.5.9` published** (run `51641221541`: Analyze ✓ Test ✓ Build ✓ Release ✓; fast gate `51641167078` ✓; showcase run `51641221569` ✓ and did not alter v1.5.9 assets), published 2026-12-24T18:23:20Z, APK asset `FluentMusic-universal-release.apk` (58,892,625 bytes, SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`. `v1.5.8` at `caf4adb` (run `51575299916`; APK 58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`) remains published. CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed.
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
 - Local `flutter test` is blocked: native-asset hook `cnativeapi` needs MSVC (`No compiler configured on host 'windows_x64' with target 'windows_x64'`). CI on ubuntu is the full-suite gate; new test logic can be run in an isolated temp Flutter package.
 - No Android SDK on this host (`ANDROID_HOME` unset), so APK/Kotlin compilation is validated by CI / static checks only.
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
-- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.8` assets) - **do not push without user confirmation**.
+- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.9` assets) - **do not push without user confirmation**.
 - **Platform direction (user decision):** Flutter repo builds **Android APK only**; the Flutter Windows desktop build has been removed from `build-apk.yml` (2026-12-24). Windows desktop releases come from the native WinUI repo (`C:\Rough\Antigravity\FluentMusic-Windows`, read-only reference) and must be shipped alongside the Android APK. Current in-flight build run `51562981946` (from `c48ee90`) was allowed to finish only to obtain its APK artifact.
 
-## Current phase: v1.5.8 released (GitHub Release published; main still unpushed)
+## Current phase: v1.5.9 released (GitHub Release published; main still unpushed)
 
 ### Done
 - [x] Merged `feat/ios27-redesign` into local `main` (`220aa79`) because user's screenshots match that UI.
@@ -59,13 +59,21 @@
   - `test/top_pick_artwork_test.dart` (8 tests) added. `dart analyze` on all 5 changed Dart files + test: no issues.
   - Follow-up `0b4c9df`: path-aware thumbnail markers (`/default.jpg`, `/mqdefault.jpg`, `/hqdefault.jpg`, `/sddefault.jpg`) so `maxresdefault.jpg` is not misclassified low; first CI run `51570484411` failed only that new test.
   - **Verification**: APK run `51571392980` (from `0b4c9df`) passed Analyze/Test/Build.
-- [x] **Release v1.5.8** `caf4adb` (2026-12-24): bump `pubspec.yaml` to `1.5.8+22`, fallback constants `lib/constants/version.dart` to `1.5.8`/`22`, README badge/heading to 1.5.8, CHANGELOG `1.5.8+22` entry; annotated tag `v1.5.8` pushed (`feat/phase1-parity` + tag). Run `51575299916` passed Analyze/Test/APK/Release; GitHub Release `v1.5.8` published non-draft/non-prerelease with `FluentMusic-universal-release.apk` (58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`; release notes updated via `gh release edit v1.5.8`.
+- [x] **Release v1.5.8** `caf4adb` (2026-12-24): bump `pubspec.yaml` to `1.5.8+22`, fallback constants `lib/constants/version.dart` to `1.5.8`/`22`, README badge/heading to 1.5.8, CHANGELOG `1.5.8+22` entry; annotated tag `v1.5.8` pushed (`feat/phase1-parity` + tag). Run `51575299916` passed Analyze/Test/APK/Release; GitHub Release `v1.5.8` published non-draft/non-prerelease with `FluentMusic-universal-release.apk` (58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`; release notes updated via `gh release edit v1.5.8`. Docs commit `cd55e84`.
+- [x] **Release v1.5.9** `23bd262` (2026-12-24): reliable updates, immediate open/resume checks, in-app APK download + install.
+  - **Atom feed checks**: `lib/services/updates/update_feed.dart` parses the public Releases Atom feed (`releases.atom`, no anonymous API rate limit), keeps stable `^[vV]\d+(?:\.\d+)+$` tags only (ignores `win-*`, showcase/beta tags), synthesizes the Android asset URL `FluentMusic-universal-release.apk`, and converts HTML notes to plain text. `update_service.dart` fetches the feed with ETag/304 conditional GET (Hive `update_feed_etag`), retries once on network/5xx after 700 ms, treats 304 as a refresh of `checkedAt`, and forced/manual checks surface readable network errors instead of stale cache fallbacks.
+  - **Check cadence**: `lib/main.dart` checks immediately on every app open and resume (`shouldRunOpenUpdateCheck` bypasses the 2-min throttle; 3 s `kUpdateOpenDebounce` collapses duplicate lifecycle callbacks), keeps the 2-minute periodic timer, and checks again when connectivity returns. `update_cadence.dart` adds the open-check helper; startup calls `UpdateDownloadService.reconcileDownloadedUpdate`.
+  - **In-app APK download**: `lib/services/updates/update_download_service.dart` streams `FluentMusic-universal-release.apk` to `filesDir/updates` with `.part` HTTP Range resume (`Accept-Encoding: identity`), 3 attempts with backoff, abortable cancel (`http` `AbortableRequest`), speed/byte progress, exact-size + SHA-256 digest (when GitHub provides it) + `PK` magic validation, and startup reconcile of installed/obsolete APKs/stale parts (>7 days).
+  - **Android installer bridge**: `MainActivity.kt` registers MethodChannel `com.fluentmusic.app/app_update` (`getUpdateDirectory`/`canInstallPackages`/`openInstallPermissionSettings`/`installApk`) using `androidx.core.content.FileProvider` (`${applicationId}.fileprovider`), `android/app/src/main/res/xml/file_paths.xml`, `REQUEST_INSTALL_PACKAGES`; pending install stored in Hive and auto-resumed on resume within 5 min after the user grants unknown-apps permission.
+  - **UI**: `lib/services/updates/update_format.dart` formatting helpers; `lib/widgets/updates/update_install_flow.dart` download dialog (`showDialog` + `GlassDialog`, live %, speed, bytes, retry/cancel) and install coordinator; `update_prompt.dart` root-navigator pop fix + "Install update" / "Download & install" (Android) / "Download" elsewhere; `updates_page.dart` downloaded-update "Tap to install" row and failure copy; F-Droid builds stay manual; non-Android falls back to browser `launchURL`.
+  - **Tests**: `test/update_feed_test.dart`, `test/update_format_test.dart`, extended `test/update_cadence_test.dart` (open/resume debounce) and `test/update_models_test.dart`; `dart analyze` on changed update files reported only pre-existing infos and final analyze on update download/feed/format/install_flow/prompt: "No issues found!".
+  - **Release**: bumped `pubspec.yaml` to `1.5.9+23`, `lib/constants/version.dart` to `1.5.9`/`23`, README badge/heading/install/feature copy, CHANGELOG `1.5.9+23`, workflow release body. Tag `v1.5.9` pushed at `23bd262`; run `51641221541` passed and published GitHub Release `v1.5.9` (non-draft/non-prerelease, published 2026-12-24T18:23:20Z, Atom feed first entry verified); local download SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40` matches release asset digest. Old v1.5.8 builds still use the legacy REST check to discover v1.5.9.
 
 ### In progress
-- None (v1.5.8 published).
+- None (v1.5.9 published).
 
 ### Next
-- Await user approval before pushing `main` / protecting release assets; W12/W13 remaining polish only if new verified bugs appear.
+- Await user approval before pushing `main` / protecting release assets (pushing `main` triggers `build-apk.yml` and may overwrite `v1.5.9` assets); W12/W13 remaining polish only if new verified bugs appear.
 - Update this file + `docs/MASTER_PLAN.md` after every milestone; only push feature branch until user approves `main`.
 
 ## Key references
@@ -75,7 +83,7 @@
 - Lyrics reference: `...\FluentMusic.Core\Lyrics\LyricsClient.cs` (`lrc.red`)
 - Icon styles: `...\Assets\Icons\` + `...\Helpers\AppIcons.cs`
 - Windows settings reference: `...\FluentMusic.Core\Settings.cs` (`LyricsFontSize` default 28 clamp 14–32, `ShowsVideos` default true), `MainWindow.xaml.cs` `UpdateVideoSidebar`, `Pages\LyricsPanel.cs`, `Pages\SettingsPage.xaml(.cs)`
-- Flutter update files: `lib/services/updates/update_service.dart`, `update_models.dart`, `lib/screens/settings/updates_page.dart`
+- Flutter update files: `lib/services/updates/update_service.dart`, `update_feed.dart`, `update_download_service.dart`, `update_installer.dart`, `update_format.dart`, `update_models.dart`, `lib/widgets/updates/update_prompt.dart`, `update_install_flow.dart`, `lib/screens/settings/updates_page.dart`, `android/app/src/main/kotlin/com/fluentmusic/app/MainActivity.kt`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/file_paths.xml`
 - Header: `lib/widgets/chrome/fluent_page_header.dart`
 - Press scaling: `lib/screens/bottom_navigation_page.dart`, `packages/liquid_glass_widgets/lib/widgets/interactive/glass_icon_button.dart`, `.../containers/glass_stepper.dart`, `.../containers/glass_swipe_actions.dart`
 - Lyrics UI: `lib/mornye_player/widgets/player_lyrics.dart` (`_mornyeLyricFontSize = 34.0`), `lib/mornye_player/models/theme_settings.dart` (`lyricsTextScale`, `normalizeLyricsTextScale`), `lib/screens/settings/settings_subpages.dart` (`LyricsSettingsPage`)
@@ -83,7 +91,7 @@
 - App icons: `lib/services/app_icon_service.dart`, `lib/screens/settings/app_icon_page.dart`, `android/app/src/main/kotlin/com/fluentmusic/app/MainActivity.kt`, `android/app/src/main/AndroidManifest.xml`
 - Lyrics size: `lib/services/lyrics/lyrics_font_size.dart`, `lib/services/settings_manager.dart` (`lyricsFontSize`, `setLyricsFontSize`), `lib/screens/settings/settings_subpages.dart`
 - Streaming speed: `lib/services/streaming/hedged_race.dart`, `lib/services/streaming/stream_url_cache_policy.dart`, `lib/services/common_services.dart`, `lib/constants/clients.dart`, `lib/services/streaming/zen_stream_resolver.dart`, `lib/services/youtube/po_token_service.dart`, `lib/services/youtube/stream_diagnostics.dart`
-- Updates cadence: `lib/services/updates/update_cadence.dart`, `lib/services/updates/update_service.dart`, `lib/main.dart` (`_startAutoUpdateChecks`/`_maybeCheckForUpdates`), `lib/screens/settings/updates_page.dart`, `test/update_cadence_test.dart`
+- Updates cadence: `lib/services/updates/update_cadence.dart`, `lib/services/updates/update_service.dart`, `lib/services/updates/update_feed.dart`, `lib/main.dart` (`_startAutoUpdateChecks`/`_maybeCheckForUpdates`), `lib/screens/settings/updates_page.dart`, `test/update_cadence_test.dart`, `test/update_feed_test.dart`, `test/update_format_test.dart`
 - Welcome: `lib/services/onboarding/welcome_state.dart`, `lib/screens/welcome_page.dart`, `lib/services/router_service.dart` (`/welcome`, `_needsWelcome`, `replayWelcome`/`endWelcomeReplay`), `lib/screens/about_page.dart` (Replay tile), `test/welcome_state_test.dart`
 - Top Picks art: `lib/widgets/top_picks/top_pick_artwork.dart`, `top_pick_card.dart`, `test/top_pick_artwork_test.dart`
 - App icon foregrounds: `android/app/src/main/res/mipmap-*/ic_launcher_*_foreground.png` (safe-zone scaled 66/108dp)
@@ -92,5 +100,5 @@
 
 ## Blockers
 - None hard; local `flutter test`/APK build unavailable (CI covers both analyze and tests; Kotlin compile is not gated on this host).
-- Pushing `main` blocked by `v1.5.8` release-overwrite risk until user confirms/protects.
+- Pushing `main` blocked by `v1.5.9` release-overwrite risk until user confirms/protects.
 - Clarify/mention to user: local `main` contains a merge commit (`220aa79`) from `feat/ios27-redesign` so the app matches their screenshots; remote is untouched.
