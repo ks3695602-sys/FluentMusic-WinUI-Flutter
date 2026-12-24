@@ -29,13 +29,13 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `23bd262` release v1.5.9 (Atom-feed update checks, open/resume checks, in-app APK download + install, version bump) + post-release docs commit, on top of `cd55e84` (v1.5.8 docs), `caf4adb` (v1.5.8 release), `83b608d` Android-only workflow, `8c1edd0` Phase 3; tag `v1.5.9` at `23bd262`; `feat/phase1-parity` pushed; **main not pushed** |
+| HEAD | `30184ed` release v1.5.10 (update-verification build: version bump for testing v1.5.9 → v1.5.10) + post-release docs commit, on top of `5637e61` (v1.5.9 docs), `23bd262` (v1.5.9 release), `cd55e84` (v1.5.8 docs), `caf4adb` (v1.5.8 release), `83b608d` Android-only workflow, `8c1edd0` Phase 3; tag `v1.5.10` at `30184ed`; `feat/phase1-parity` pushed; **main not pushed** |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
-| Feature branch | `feat/phase1-parity` pushed through release `23bd262` + docs commit; release run `51641221541` passed and published `v1.5.9`; fast gate `51641167078` passed. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
+| Feature branch | `feat/phase1-parity` pushed through release `30184ed` + docs commit; release run `51645392279` passed and published `v1.5.10`; fast gate `51645371830` passed. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
-| App version | `pubspec.yaml`: `1.5.9+23` |
-| Combined releases | `v1.5.9` latest stable (Android APK from Flutter run `51641221541`: 58,892,625 bytes, SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`; Windows releases come from WinUI repo separately); `win-v0.5.0` is a Windows prerelease |
+| App version | `pubspec.yaml`: `1.5.10+24` |
+| Combined releases | `v1.5.10` latest stable (Android APK from Flutter run `51645392279`: 58,892,621 bytes, SHA-256 `2E861DC39B350466FD67DF4790ACB74376839586013D78811A51164158DB9D11`; Windows releases come from WinUI repo separately); `v1.5.9` remains published; `win-v0.5.0` is a Windows prerelease |
 
 ### CI / verification log
 
@@ -50,6 +50,9 @@ Scope rules:
 | `51641167078` | `23bd262` | v1.5.9 fast branch gate | passed (Analyze + full tests) |
 | `51641221541` | `23bd262` | v1.5.9 tag Build & Release | passed (Analyze ✓ Test ✓ Build ✓ Release ✓) |
 | `51641221569` | `23bd262` | Liquid Glass Showcase release | passed (separate showcase release; v1.5.9 assets unchanged) |
+| `51645371830` | `30184ed` | v1.5.10 fast branch gate | passed (Analyze + full tests) |
+| `51645392279` | `30184ed` | v1.5.10 tag Build & Release | passed (Analyze ✓ Test ✓ Build ✓ Release ✓) |
+| `51645392197` | `30184ed` | Liquid Glass Showcase release | passed (separate showcase release; v1.5.10 assets unchanged) |
 
 ## 3. User requirements (all must ship)
 
@@ -359,6 +362,15 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   non-prerelease, APK 58,892,625 bytes, SHA-256
   `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`); old
   v1.5.8 builds still discover v1.5.9 via the legacy REST check.
+- Release `v1.5.10` `30184ed`: version-bump update-verification build
+  (`1.5.10+24`, README/CHANGELOG sync) so the user can test v1.5.9 → v1.5.10
+  end to end (Atom feed discovery, in-app download, validation, in-place
+  install). Tag `v1.5.10` published via run `51645392279` (non-draft /
+  non-prerelease, APK 58,892,621 bytes, SHA-256
+  `2E861DC39B350466FD67DF4790ACB74376839586013D78811A51164158DB9D11`, same
+  committed signing keystore as v1.5.9); release notes updated to explain the
+  test flow; Atom feed verified with `v1.5.10` first; asset URL verified
+  `302 → 200` with `Content-Length: 58892621`.
 
 ## 5. Phases
 
@@ -368,6 +380,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 | **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` passed |
 | **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` passed; Android-only release workflow (WinUI owns Windows) |
 | **v1.5.9** | Reliable Atom-feed checks + open/resume checks, in-app APK download/install | Done `23bd262`; CI `51641167078` / `51641221541` passed; release published |
+| **v1.5.10** | Update-verification build (version bump for testing v1.5.9 → v1.5.10) | Done `30184ed`; CI `51645371830` / `51645392279` passed; release published; awaiting user test |
 
 ## 6. Acceptance criteria (global)
 
@@ -391,7 +404,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 ## 7. Risks / guardrails
 
 - **Release overwrite risk**: pushing `main` triggers `build-apk.yml` which may
-  update an existing release tag derived from pubspec (`1.5.9`). Confirm with user
+  update an existing release tag derived from pubspec (`1.5.10`). Confirm with user
   before pushing or bump version/protect release first.
 - **Vendored package edits**: `packages/liquid_glass_widgets` is in-repo; keep
   patches minimal and documented; never guess `Glass*` APIs without checking

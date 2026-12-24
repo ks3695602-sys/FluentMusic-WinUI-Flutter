@@ -5,18 +5,18 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD = release `23bd262` (`chore(release): FluentMusic v1.5.9`) + post-release docs commit; history on top of `cd55e84` docs (v1.5.8 published), `caf4adb` (`chore(release): FluentMusic v1.5.8`), `0b4c9df` (quickfix follow-up + docs), `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Tag `v1.5.9` pushed at `23bd262`; feature branch `feat/phase1-parity` pushed through the release + post-release docs commit; **GitHub Release `v1.5.9` published** (run `51641221541`: Analyze ✓ Test ✓ Build ✓ Release ✓; fast gate `51641167078` ✓; showcase run `51641221569` ✓ and did not alter v1.5.9 assets), published 2026-12-24T18:23:20Z, APK asset `FluentMusic-universal-release.apk` (58,892,625 bytes, SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`. `v1.5.8` at `caf4adb` (run `51575299916`; APK 58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`) remains published. CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed.
+- Branch: local `main`, HEAD = release `30184ed` (`chore(release): FluentMusic v1.5.10`) + post-release docs commit; history on top of `5637e61` docs (v1.5.9 published), `23bd262` (`chore(release): FluentMusic v1.5.9`), `cd55e84` docs (v1.5.8 published), `caf4adb` (`chore(release): FluentMusic v1.5.8`), `0b4c9df` (quickfix follow-up + docs), `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Tag `v1.5.10` pushed at `30184ed`; feature branch `feat/phase1-parity` pushed through the release + post-release docs commit; **GitHub Release `v1.5.10` published** (run `51645392279`: Analyze ✓ Test ✓ Build ✓ Release ✓; fast gate `51645371830` ✓; showcase run `51645392197` ✓ and did not alter v1.5.10 assets), published 2026-12-24T18:52:01Z, APK asset `FluentMusic-universal-release.apk` (58,892,621 bytes, SHA-256 `2E861DC39B350466FD67DF4790ACB74376839586013D78811A51164158DB9D11`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`. `v1.5.9` at `23bd262` (run `51641221541`; APK 58,892,625 bytes, SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40`) and `v1.5.8` at `caf4adb` (run `51575299916`; APK 58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`) remain published. CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed.
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
 - Local `flutter test` is blocked: native-asset hook `cnativeapi` needs MSVC (`No compiler configured on host 'windows_x64' with target 'windows_x64'`). CI on ubuntu is the full-suite gate; new test logic can be run in an isolated temp Flutter package.
 - No Android SDK on this host (`ANDROID_HOME` unset), so APK/Kotlin compilation is validated by CI / static checks only.
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
-- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.9` assets) - **do not push without user confirmation**.
+- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.10` assets) - **do not push without user confirmation**.
 - **Platform direction (user decision):** Flutter repo builds **Android APK only**; the Flutter Windows desktop build has been removed from `build-apk.yml` (2026-12-24). Windows desktop releases come from the native WinUI repo (`C:\Rough\Antigravity\FluentMusic-Windows`, read-only reference) and must be shipped alongside the Android APK. Current in-flight build run `51562981946` (from `c48ee90`) was allowed to finish only to obtain its APK artifact.
 
-## Current phase: v1.5.9 released (GitHub Release published; main still unpushed)
+## Current phase: v1.5.10 update-verification build released (GitHub Release published; main still unpushed)
 
 ### Done
 - [x] Merged `feat/ios27-redesign` into local `main` (`220aa79`) because user's screenshots match that UI.
@@ -68,12 +68,17 @@
   - **UI**: `lib/services/updates/update_format.dart` formatting helpers; `lib/widgets/updates/update_install_flow.dart` download dialog (`showDialog` + `GlassDialog`, live %, speed, bytes, retry/cancel) and install coordinator; `update_prompt.dart` root-navigator pop fix + "Install update" / "Download & install" (Android) / "Download" elsewhere; `updates_page.dart` downloaded-update "Tap to install" row and failure copy; F-Droid builds stay manual; non-Android falls back to browser `launchURL`.
   - **Tests**: `test/update_feed_test.dart`, `test/update_format_test.dart`, extended `test/update_cadence_test.dart` (open/resume debounce) and `test/update_models_test.dart`; `dart analyze` on changed update files reported only pre-existing infos and final analyze on update download/feed/format/install_flow/prompt: "No issues found!".
   - **Release**: bumped `pubspec.yaml` to `1.5.9+23`, `lib/constants/version.dart` to `1.5.9`/`23`, README badge/heading/install/feature copy, CHANGELOG `1.5.9+23`, workflow release body. Tag `v1.5.9` pushed at `23bd262`; run `51641221541` passed and published GitHub Release `v1.5.9` (non-draft/non-prerelease, published 2026-12-24T18:23:20Z, Atom feed first entry verified); local download SHA-256 `F3BE9E58656F44B201787700990D6B7F59AC49E23F405AEB90026EB99325AB40` matches release asset digest. Old v1.5.8 builds still use the legacy REST check to discover v1.5.9.
+- [x] **Release v1.5.10** `30184ed` (2026-12-24): update-verification build so the user can test v1.5.9 → newer upgrade end to end.
+  - Version bump only (`pubspec.yaml` `1.5.10+24`, `lib/constants/version.dart` `1.5.10`/`24`, README badge/heading/tag example, CHANGELOG `1.5.10+24`). Same in-repo `android/app/persistent-debug.keystore` signing as v1.5.9, so Android installs v1.5.10 in place over v1.5.9; `compareVersions` is numeric so `1.5.10 > 1.5.9`.
+  - Tag `v1.5.10` pushed at `30184ed`; run `51645392279` passed Analyze/Test/APK/Release (13m build + 44s release); fast gate `51645371830` passed; showcase run `51645392197` passed before publish and did not alter assets. GitHub Release `v1.5.10` published non-draft/non-prerelease 2026-12-24T18:52:01Z with `FluentMusic-universal-release.apk` (58,892,621 bytes, SHA-256 `2E861DC39B350466FD67DF4790ACB74376839586013D78811A51164158DB9D11`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk` (local checksum matches GitHub digest).
+  - Release notes updated via `gh release edit v1.5.10` to describe testing the update flow from v1.5.9; Atom feed verified with `v1.5.10` first entry and updated notes; asset download URL verified `302 → 200` with `Content-Length: 58892621` and APK content type.
 
 ### In progress
-- None (v1.5.9 published).
+- Awaiting user's real-device test of v1.5.9 → v1.5.10 (update check on open/resume/manual, in-app download progress/resume, verification, installer hand-off and unknown-apps permission return).
 
 ### Next
-- Await user approval before pushing `main` / protecting release assets (pushing `main` triggers `build-apk.yml` and may overwrite `v1.5.9` assets); W12/W13 remaining polish only if new verified bugs appear.
+- If the user's update test shows any issue, fix it and publish a follow-up version (e.g. `v1.5.11`).
+- Await user approval before pushing `main` / protecting release assets (pushing `main` triggers `build-apk.yml` and may overwrite `v1.5.10` assets); W12/W13 remaining polish only if new verified bugs appear.
 - Update this file + `docs/MASTER_PLAN.md` after every milestone; only push feature branch until user approves `main`.
 
 ## Key references
@@ -100,5 +105,5 @@
 
 ## Blockers
 - None hard; local `flutter test`/APK build unavailable (CI covers both analyze and tests; Kotlin compile is not gated on this host).
-- Pushing `main` blocked by `v1.5.9` release-overwrite risk until user confirms/protects.
+- Pushing `main` blocked by `v1.5.10` release-overwrite risk until user confirms/protects.
 - Clarify/mention to user: local `main` contains a merge commit (`220aa79`) from `feat/ios27-redesign` so the app matches their screenshots; remote is untouched.
