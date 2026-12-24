@@ -140,8 +140,8 @@ TopPickArtworkQuality topPickArtworkQuality(dynamic media) {
     '=w120-',
     '=w180-',
     '=w240-',
-    'default.jpg',
-    'mqdefault.jpg',
+    '/default.jpg',
+    '/mqdefault.jpg',
     '=s60',
     '=s120',
     '=s180',
@@ -157,8 +157,8 @@ TopPickArtworkQuality topPickArtworkQuality(dynamic media) {
     '=s400',
     '=s480',
     '=s544',
-    'hqdefault.jpg',
-    'sddefault.jpg',
+    '/hqdefault.jpg',
+    '/sddefault.jpg',
   ];
   if (mediumMarkers.any(lower.contains)) return TopPickArtworkQuality.medium;
 
