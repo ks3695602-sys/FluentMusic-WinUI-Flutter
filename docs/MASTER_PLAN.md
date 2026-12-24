@@ -90,7 +90,7 @@ These came from earlier screenshot claims and were confirmed not to be bugs:
 Acceptance: no hardcoded stale version/build numbers in UI; About opens from
 Settings and routes; analyzer clean.
 
-### W2 — Updates (Phase 1 + Phase 3)
+### W2 — Updates (Phase 1 + Phase 3) — DONE (`b5babc1` Phase 1, `8c1edd0` Phase 3)
 Phase 1:
 - Point update API/page URLs at `FluentMusic-WinUI-Flutter`.
 - Fetch `/releases?per_page=20`, **ignore prereleases/drafts** and Windows-only
@@ -100,12 +100,18 @@ Phase 1:
 - Use `AppInfo` for current version/build.
 - Unit tests for version compare, prerelease eligibility, and asset selection.
 
-Phase 3 (pending):
-- **Hard 2-minute auto-update**: periodic check timer every 2 minutes while
-  online/resumed, short cache TTL (2 min), prompt cooldown rules, respect
-  auto-check toggle; make Updates page copy match actual cadence.
+Phase 3 (done `8c1edd0`):
+- **Hard 2-minute auto-update**: pure cadence constants in
+  `lib/services/updates/update_cadence.dart` (`kUpdateCheckInterval = 2 min`,
+  2 min cache TTL, 24 h prompt cooldown, `shouldRunAutoUpdateCheck`); periodic
+  timer in `lib/main.dart` starts post-frame, pauses on
+  `paused`/`hidden`/`detached`, restarts on `resumed`, guards in-flight,
+  offline, toggle and F-Droid; prompt cooldown honored; Updates page copy says
+  "Every 2 minutes while the app is open and online"; `test/update_cadence_test.dart`
+  (3 tests).
 - Optional in-app APK download/install flow with checksum verification where
-  possible; keep external GitHub link fallback.
+  possible; keep external GitHub link fallback. (Deferred—not required for the
+  2-minute cadence; external GitHub link fallback stays.)
 
 Acceptance: release list shows stable Android release, never a Windows
 prerelease; update check works from the combined repo; tests cover selection.
@@ -234,15 +240,33 @@ Implementation:
   Kotlin map ↔ resources and channel/persistence behaviour; passed in isolated
   package locally, full suite gated by CI.
 
-### W9 — Cross-device sync (Phase 3)
-Current state: Supabase configured only via `--dart-define` (release lacks
-keys); Windows has no cloud sync, only `AndroidBackup.cs` zip backup
-(`fluentmusic-backup` / `koda-backup`).
-Plan: define shared sync schema for library + user settings; make keys
-available in release config safely; support local export/import zip matching
-Windows backup; merge rules (union by id, local wins; settings last-write-wins
-with device timestamps); optional account remains non-blocking (guest works
-100%).
+### W9 — Cross-device sync (Phase 3) — DONE `8c1edd0`
+Implemented:
+- `lib/services/sync/sync_schema.dart`: snapshot v2 with library lists +
+  portable settings (`kPortableSettingKeys` allowlist excludes account tokens,
+  proxy, offline mode, icon style, welcome state); last-write-wins settings
+  merge (`mergePortableSettings`) with normalization helpers; converters for
+  Android/Windows song, play history, custom-playlist and saved-playlist shapes;
+  `encodeBackupZip` writes `manifest.json` (`format: fluentmusic-backup`,
+  `formatVersion: 2`), `profiles.json`, `profile-data.json`,
+  `files/playlists/<id>.json`, `preferences.json` and a full-fidelity
+  `fluentmusic-sync.json`; `decodeBackupZip` validates format/version with size
+  caps and reads Flutter, Android/Windows and legacy `koda-backup` v1 archives.
+- `lib/services/sync_service.dart`: v2 snapshots, settings collection with
+  persisted `syncSettingsSeen`/`syncSettingsUpdatedAt` timestamps (raw JSON
+  seen-value comparison), LWW apply + `reloadSettingsFromStorage()`, `.zip`
+  export, `.zip`/`.json` import with friendly `SyncBackupException` messages;
+  cloud sync remains merge-only (union by id, local wins, no deletion
+  propagation) and `test/sync_schema_test.dart` adds 11 tests.
+- `lib/screens/settings/account_page.dart` update UI/copy ("Export library
+  backup"/"Import library backup", privacy note); account remains optional and
+  guest/local mode works 100%.
+- Release config: `CloudSyncConfig` keys stay `String.fromEnvironment`;
+  `.github/workflows/build-apk.yml` (APK + Windows) and
+  `.github/workflows/build-arm64-apk.yml` forward optional
+  `--dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}` and
+  `--dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}` (empty =
+  local mode; no keys in repo). `pubspec.yaml` adds `archive: ^4.7.1`.
 
 ### W10 — Premium calm UI pass (Phase 2) — DONE `a228948`
 - Audit surfaces, spacing, typography, color, motion; remove leftover “vibecoded”
@@ -261,14 +285,28 @@ with device timestamps); optional account remains non-blocking (guest works
   keep press bounce subtle for calm feel; calm copy pass.
 - CI `51404909919` passed.
 
-### W11 — Welcome / setup screen (Phase 3)
+### W11 — Welcome / setup screen (Phase 3) — DONE `8c1edd0`
 First-run onboarding: calm welcome, optional account sign-in/skip (local-first),
 language/region, theme/glass quality, notification/update preferences, then enter
 Home. Persist completion flag; never block existing users.
+- `lib/services/onboarding/welcome_state.dart`: completion/version keys,
+  existing-user setting keys, `shouldShowWelcome`, `hasExistingUserData`.
+- `lib/screens/welcome_page.dart`: calm local-first setup for theme, liquid
+  glass quality, language, automatic 2-minute update checks and optional account
+  link; persists settings + completion and enters Home.
+- `lib/services/router_service.dart`: top-level `/welcome` route, redirect
+  guard; existing installs (any allowlisted/known setting key or non-empty
+  library list) are marked complete instead of being blocked. Startup audit
+  confirmed fresh installs do not seed any detection key/list before redirect.
+- `test/welcome_state_test.dart` (4 tests).
 
 ### W12 — Confirmed screenshot / UX bug fixes
 Only real bugs found in verification; do not re-litigate rejected items above.
 Track each real bug in `SESSION_STATE.md` with repro + fix commit.
+- Phase 3 verification: fixed sync settings "seen" parsing (string/bool settings
+  were being parsed as timestamps and bumped on every snapshot) inside `8c1edd0`;
+  fixed W2 update auto-check toggle bool handling. No other confirmed screenshot
+  or UX bugs identified this phase.
 
 ### W13 — Release, CI, docs
 - Gate every phase with `flutter analyze --no-fatal-infos --no-fatal-warnings`
@@ -278,14 +316,18 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 - Keep README/docs screenshots consistent with the merged redesign.
 - Update user-facing docs for new features (About, updates cadence, lrc.red,
   icon styles, sync, welcome).
+- Phase 3 done `8c1edd0`: README updated for first-run welcome, library +
+  portable-settings sync, Windows-compatible zip backup + legacy `.json` import,
+  hard 2-minute update checks and release workflow Supabase vars/secrets;
+  release workflows forward optional Supabase dart-defines (empty = local mode).
 
 ## 5. Phases
 
 | Phase | Scope | Status |
 |---|---|---|
 | **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
-| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` verify |
-| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, remaining W12/W13 | Pending |
+| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` passed |
+| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` verify |
 
 ## 6. Acceptance criteria (global)
 

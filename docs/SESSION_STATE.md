@@ -5,8 +5,8 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD `2434ccc` (W5) on top of `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Feature branch `feat/phase1-parity` pushed at `2434ccc`; CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W10 CI `51404909919` passed; W5 CI `51534844443` started from `2434ccc` — verify.
+- Branch: local `main`, HEAD `8c1edd0` (Phase 3: W2 + W9 + W11) on top of `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Feature branch `feat/phase1-parity` pushed at `8c1edd0`; CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) — verify.
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
@@ -15,7 +15,7 @@
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
 - Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.7` assets) — **do not push without user confirmation**.
 
-## Current phase: Phase 2 (in progress)
+## Current phase: Phase 3 (implemented; CI verify + W12/W13 polish remaining)
 
 ### Done
 - [x] Merged `feat/ios27-redesign` into local `main` (`220aa79`) because user's screenshots match that UI.
@@ -44,13 +44,19 @@
   - `common_services.dart`: Hive URL cache stores metadata (bytes/content-type/source/pot/signed-in) and validates from URL expiry without CDN probes; signed-in vs anonymous hedge (400 ms, 30 s budget); add-on vs Cobalt hedge (zero delay, 15 s budget); invalidation clears `${key}_date`.
   - `audio_service.dart`: preload concurrency 2→3, preload timeout 15 s, preload start 2 s→500 ms; records `resolutionMs`/`sourceBuildMs`; stops overwriting metadata cache with a bare URL.
   - `stream_diagnostics.dart` + page: stage timing (`resolve …ms · build …ms`) in rows; `stream_fallback.dart`: Cobalt timeout 15 s→8 s.
-  - Verification: `dart format` clean, `flutter analyze` on all 12 touched files clean, 34/34 new tests pass in isolated temp package (root `flutter test` still MSVC-blocked locally). CI `51534844443` — verify.
+  - Verification: `dart format` clean, `flutter analyze` on all 12 touched files clean, 34/34 new tests pass in isolated temp package (root `flutter test` still MSVC-blocked locally). CI `51534844443` passed.
+- [x] **Phase 3** `8c1edd0`: W2 hard 2-minute auto-update, W9 cross-device sync v2, W11 welcome/setup, README/release notes.
+  - **W2**: `lib/services/updates/update_cadence.dart` pure constants (`kUpdateCheckInterval = 2 min`, 2 min cache TTL, 24 h prompt cooldown) + `shouldRunAutoUpdateCheck`; `main.dart` periodic timer started post-frame, paused on `paused`/`hidden`/`detached`, restarted on `resumed`, in-flight/offline/toggle/F-Droid guards; `update_service.dart` uses cadence constants and `value is! bool || value`; `updates_page.dart` copy says "Every 2 minutes while the app is open and online". `test/update_cadence_test.dart` (3 tests).
+  - **W11**: `lib/services/onboarding/welcome_state.dart` (completion/version keys, existing-user keys, `shouldShowWelcome`/`hasExistingUserData`), `lib/screens/welcome_page.dart` (calm local-first setup: theme, glass quality, language, auto-update toggle, optional account link; persists completion; existing users never blocked), `router_service.dart` top-level `/welcome` route + redirect + `_needsWelcome()` persisting completion for existing installs. Audited startup writes: no allowlisted setting or library list is seeded before redirect (`glassConfig`/`glassConfigSchema`/`firstSeenAt` not allowlisted; `customPlaylists` write in `main.dart` only runs on manual playlist import). `test/welcome_state_test.dart` (4 tests).
+  - **W9**: `lib/services/sync/sync_schema.dart` (snapshot v2, portable-settings allowlist `kPortableSettingKeys` excluding tokens/proxy/offline/welcome/icon state, LWW `mergePortableSettings`, Android/Windows song/play/history/playlist/preferences converters, `encodeBackupZip` matching Windows `AndroidBackup.cs` + `fluentmusic-sync.json`, `decodeBackupZip` with size caps/format/version validation + Windows/Android/legacy `koda-backup` v1 support); `SyncService` v2 snapshot with `settings` + `settingsUpdatedAt`, persisted `syncSettingsSeen`/`syncSettingsUpdatedAt` tracking, LWW apply + `reloadSettingsFromStorage()`, `.zip` export and `.zip`/`.json` import; `account_page.dart` copy/privacy note; `account_service.dart` doc; `build-apk.yml` + `build-arm64-apk.yml` forward optional `SUPABASE_URL` var / `SUPABASE_ANON_KEY` secret dart-defines (empty = local mode). `pubspec.yaml` adds `archive: ^4.7.1`; `test/sync_schema_test.dart` (11 tests).
+  - **W12/W13**: README updated for welcome, sync v2 + zip backup + legacy JSON, 2-min update cadence, release Supabase vars/secrets, cross-device backup format. Pre-commit audit fixed a sync bug where `_keySettingsSeen` values were parsed as timestamps (would bump string/bool setting timestamps on every snapshot); now raw JSON values are compared. No additional confirmed screenshot/UX bugs identified this phase.
+  - **Verification**: `dart format` clean; `flutter analyze` on all touched files has 0 errors/warnings (only pre-existing infos + `file_picker` `saveFile` deprecation infos); isolated temp package tests 52/52 pass (34 W5 + 3 W2 + 4 W11 + 11 W9); Phase 3 CI `51561747662` — verify.
 
 ### In progress
-- [ ] Confirm W5 CI `51534844443` passed; fix if needed.
+- [ ] Confirm Phase 3 CI `51561747662` passed; fix if needed.
 
 ### Next
-- Phase 3: W2 hard 2-minute auto-update timer/copy; W9 cross-device sync; W11 welcome/setup; remaining W12/W13.
+- W12/W13 remaining polish as needed; keep `main` unpushed until user approves release protection.
 - Update this file + `docs/MASTER_PLAN.md` after every milestone; only push feature branch until user approves `main`.
 
 ## Key references
@@ -68,6 +74,10 @@
 - App icons: `lib/services/app_icon_service.dart`, `lib/screens/settings/app_icon_page.dart`, `android/app/src/main/kotlin/com/fluentmusic/app/MainActivity.kt`, `android/app/src/main/AndroidManifest.xml`
 - Lyrics size: `lib/services/lyrics/lyrics_font_size.dart`, `lib/services/settings_manager.dart` (`lyricsFontSize`, `setLyricsFontSize`), `lib/screens/settings/settings_subpages.dart`
 - Streaming speed: `lib/services/streaming/hedged_race.dart`, `lib/services/streaming/stream_url_cache_policy.dart`, `lib/services/common_services.dart`, `lib/constants/clients.dart`, `lib/services/streaming/zen_stream_resolver.dart`, `lib/services/youtube/po_token_service.dart`, `lib/services/youtube/stream_diagnostics.dart`
+- Updates cadence: `lib/services/updates/update_cadence.dart`, `lib/services/updates/update_service.dart`, `lib/main.dart` (`_startAutoUpdateChecks`/`_maybeCheckForUpdates`), `lib/screens/settings/updates_page.dart`, `test/update_cadence_test.dart`
+- Welcome: `lib/services/onboarding/welcome_state.dart`, `lib/screens/welcome_page.dart`, `lib/services/router_service.dart` (`/welcome`, `_needsWelcome`), `test/welcome_state_test.dart`
+- Sync v2/backup: `lib/services/sync/sync_schema.dart`, `lib/services/sync_service.dart`, `lib/screens/settings/account_page.dart`, `test/sync_schema_test.dart`; Windows reference `C:\Rough\Antigravity\FluentMusic-Windows\src\FluentMusic.Core\Library\AndroidBackup.cs`
+- Release cloud keys: `lib/services/account_service.dart` (`CloudSyncConfig`), `.github/workflows/build-apk.yml`, `.github/workflows/build-arm64-apk.yml`
 
 ## Blockers
 - None hard; local `flutter test`/APK build unavailable (CI covers both analyze and tests; Kotlin compile is not gated on this host).
