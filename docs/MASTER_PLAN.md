@@ -327,7 +327,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 |---|---|---|
 | **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
 | **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` passed |
-| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` verify |
+| **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, README/release polish | Done `8c1edd0`; 52/52 isolated tests; CI `51561747662` passed |
 
 ## 6. Acceptance criteria (global)
 

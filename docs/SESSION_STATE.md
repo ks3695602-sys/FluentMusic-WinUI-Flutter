@@ -6,7 +6,7 @@
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
 - Branch: local `main`, HEAD `8c1edd0` (Phase 3: W2 + W9 + W11) on top of `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Feature branch `feat/phase1-parity` pushed at `8c1edd0`; CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) — verify.
+- Feature branch `feat/phase1-parity` pushed at `753076e` (docs) on top of `8c1edd0`; CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed.
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
@@ -15,7 +15,7 @@
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
 - Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.7` assets) — **do not push without user confirmation**.
 
-## Current phase: Phase 3 (implemented; CI verify + W12/W13 polish remaining)
+## Current phase: Phase 3 complete (W2/W9/W11 + docs; CI passed; main still unpushed)
 
 ### Done
 - [x] Merged `feat/ios27-redesign` into local `main` (`220aa79`) because user's screenshots match that UI.
@@ -50,13 +50,13 @@
   - **W11**: `lib/services/onboarding/welcome_state.dart` (completion/version keys, existing-user keys, `shouldShowWelcome`/`hasExistingUserData`), `lib/screens/welcome_page.dart` (calm local-first setup: theme, glass quality, language, auto-update toggle, optional account link; persists completion; existing users never blocked), `router_service.dart` top-level `/welcome` route + redirect + `_needsWelcome()` persisting completion for existing installs. Audited startup writes: no allowlisted setting or library list is seeded before redirect (`glassConfig`/`glassConfigSchema`/`firstSeenAt` not allowlisted; `customPlaylists` write in `main.dart` only runs on manual playlist import). `test/welcome_state_test.dart` (4 tests).
   - **W9**: `lib/services/sync/sync_schema.dart` (snapshot v2, portable-settings allowlist `kPortableSettingKeys` excluding tokens/proxy/offline/welcome/icon state, LWW `mergePortableSettings`, Android/Windows song/play/history/playlist/preferences converters, `encodeBackupZip` matching Windows `AndroidBackup.cs` + `fluentmusic-sync.json`, `decodeBackupZip` with size caps/format/version validation + Windows/Android/legacy `koda-backup` v1 support); `SyncService` v2 snapshot with `settings` + `settingsUpdatedAt`, persisted `syncSettingsSeen`/`syncSettingsUpdatedAt` tracking, LWW apply + `reloadSettingsFromStorage()`, `.zip` export and `.zip`/`.json` import; `account_page.dart` copy/privacy note; `account_service.dart` doc; `build-apk.yml` + `build-arm64-apk.yml` forward optional `SUPABASE_URL` var / `SUPABASE_ANON_KEY` secret dart-defines (empty = local mode). `pubspec.yaml` adds `archive: ^4.7.1`; `test/sync_schema_test.dart` (11 tests).
   - **W12/W13**: README updated for welcome, sync v2 + zip backup + legacy JSON, 2-min update cadence, release Supabase vars/secrets, cross-device backup format. Pre-commit audit fixed a sync bug where `_keySettingsSeen` values were parsed as timestamps (would bump string/bool setting timestamps on every snapshot); now raw JSON values are compared. No additional confirmed screenshot/UX bugs identified this phase.
-  - **Verification**: `dart format` clean; `flutter analyze` on all touched files has 0 errors/warnings (only pre-existing infos + `file_picker` `saveFile` deprecation infos); isolated temp package tests 52/52 pass (34 W5 + 3 W2 + 4 W11 + 11 W9); Phase 3 CI `51561747662` — verify.
+  - **Verification**: `dart format` clean; `flutter analyze` on all touched files has 0 errors/warnings (only pre-existing infos + `file_picker` `saveFile` deprecation infos); isolated temp package tests 52/52 pass (34 W5 + 3 W2 + 4 W11 + 11 W9); Phase 3 CI `51561747662` passed (Analyze ✓ Test ✓, run from `8c1edd0`).
 
 ### In progress
-- [ ] Confirm Phase 3 CI `51561747662` passed; fix if needed.
+- None.
 
 ### Next
-- W12/W13 remaining polish as needed; keep `main` unpushed until user approves release protection.
+- Await user approval before pushing `main` / protecting release assets; W12/W13 remaining polish only if new verified bugs appear.
 - Update this file + `docs/MASTER_PLAN.md` after every milestone; only push feature branch until user approves `main`.
 
 ## Key references
