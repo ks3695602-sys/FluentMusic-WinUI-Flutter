@@ -135,6 +135,7 @@ class _WelcomePageState extends State<WelcomePage> {
       setLiquidGlassQuality(_glassQuality);
       await settings.put(kWelcomeCompletedKey, true);
       await settings.put(kWelcomeVersionKey, kWelcomeVersion);
+      NavigationManager.endWelcomeReplay();
       if (!mounted) return;
       context.go(NavigationManager.homePath);
     } finally {

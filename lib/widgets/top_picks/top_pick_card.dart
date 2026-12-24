@@ -104,6 +104,7 @@ class TopPickCard extends StatelessWidget {
                   song: song,
                   title: title,
                   artist: artist,
+                  width: width,
                 ),
               };
             },
@@ -389,31 +390,42 @@ class _TypographicCard extends StatelessWidget {
     required this.song,
     required this.title,
     required this.artist,
+    required this.width,
   });
 
   final dynamic song;
   final String title;
   final String artist;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final colors = topPickPaletteFor('$title|$artist');
     final monogram = topPickMonogram(title, artist);
-    final hasArtwork = topPickArtworkQuality(song) != TopPickArtworkQuality.low;
+    final hasArtwork = topPickArtworkUrl(song) != null;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (hasArtwork)
+            TopPickArtwork(
+              media: song,
+              fallbackTitle: title,
+              fallbackArtist: artist,
+              decodeWidth: width,
+            )
+          else ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
+              ),
+            ),
             Positioned(
               right: -26,
               top: -34,
@@ -438,80 +450,100 @@ class _TypographicCard extends StatelessWidget {
                 ),
               ),
             ),
-            const Positioned(
-              top: 12,
-              left: 12,
-              child: _EditorialPill(label: 'FOR YOU'),
+          ],
+          if (hasArtwork)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x33000000),
+                    Color(0x00000000),
+                    Color(0x99000000),
+                    Color(0xF0000000),
+                  ],
+                  stops: [0.0, 0.32, 0.68, 1.0],
+                ),
+              ),
             ),
-            if (hasArtwork)
-              Positioned(
-                top: 12,
-                right: 12,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: TopPickArtwork(
-                      media: song,
-                      fallbackTitle: title,
-                      fallbackArtist: artist,
-                      decodeWidth: 46,
-                      showMonogram: false,
-                    ),
+          const Positioned(
+            top: 12,
+            left: 12,
+            child: _EditorialPill(label: 'FOR YOU'),
+          ),
+          if (hasArtwork)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: CupertinoColors.black.withValues(alpha: 0.42),
+                  border: Border.all(
+                    color: CupertinoColors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+                child: const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Icon(
+                    CupertinoIcons.play_fill,
+                    size: 14,
+                    color: CupertinoColors.white,
                   ),
                 ),
               ),
-            Positioned(
-              left: 18,
-              right: 18,
-              bottom: 18,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            ),
+          Positioned(
+            left: 18,
+            right: 18,
+            bottom: 18,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  artist.isEmpty ? 'FLUENTMUSIC EDIT' : 'BECAUSE YOU LIKE',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                    color: CupertinoColors.white.withValues(alpha: 0.62),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    height: 1.02,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                    color: CupertinoColors.white,
+                  ),
+                ),
+                if (artist.isNotEmpty) ...[
+                  const SizedBox(height: 8),
                   Text(
-                    artist.isEmpty ? 'FLUENTMUSIC EDIT' : 'BECAUSE YOU LIKE',
+                    artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                      color: CupertinoColors.white.withValues(alpha: 0.62),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: CupertinoColors.white.withValues(alpha: 0.74),
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      height: 1.02,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.7,
-                      color: CupertinoColors.white,
-                    ),
-                  ),
-                  if (artist.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: CupertinoColors.white.withValues(alpha: 0.74),
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

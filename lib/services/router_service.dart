@@ -86,11 +86,13 @@ class NavigationManager {
         final currentPath = state.matchedLocation;
 
         // First-run welcome setup. Existing users are excused and marked
-        // complete immediately so onboarding never blocks them.
-        if (currentPath != welcomePath && _needsWelcome()) {
-          return welcomePath;
-        }
-        if (currentPath == welcomePath && !_needsWelcome()) {
+        // complete immediately so onboarding never blocks them. The explicit
+        // replay entry from About keeps `/welcome` reachable for existing
+        // users until they finish or navigate away.
+        if (currentPath != welcomePath) {
+          _welcomeReplay = false;
+          if (_needsWelcome()) return welcomePath;
+        } else if (!_welcomeReplay && !_needsWelcome()) {
           return homePath;
         }
 
@@ -187,6 +189,26 @@ class NavigationManager {
 
   static const String homePath = '/home';
   static const String welcomePath = '/welcome';
+
+  static bool _welcomeReplay = false;
+
+  /// Whether the welcome setup is currently open as a replay from About.
+  static bool get welcomeReplayActive => _welcomeReplay;
+
+  /// Re-opens the welcome/setup screen for an existing user.
+  ///
+  /// Uses `push` so system back returns to the page that started the replay;
+  /// the redirect clears [_welcomeReplay] as soon as `/welcome` is left.
+  static void replayWelcome() {
+    _welcomeReplay = true;
+    router.push(welcomePath);
+  }
+
+  /// Ends an in-progress welcome replay (called when setup is finished).
+  static void endWelcomeReplay() {
+    _welcomeReplay = false;
+  }
+
   static const String timeMachinePath = '$homePath/timeMachine';
   static const String settingsPath = '/settings';
   static const String searchPath = '/search';

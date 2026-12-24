@@ -28,6 +28,7 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/screens/settings/settings_subpages.dart'
     show buildGlassBackButton, buildSubpageBackground;
 import 'package:musify/services/app_info.dart';
+import 'package:musify/services/router_service.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/url_launcher.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
@@ -239,6 +240,16 @@ class AboutPage extends StatelessWidget {
               borderColor: borderColor,
               child: Column(
                 children: [
+                  _AboutLinkTile(
+                    icon: CupertinoIcons.arrow_counterclockwise,
+                    tint: const Color(0xFFFA2D48),
+                    title: 'Replay welcome screen',
+                    subtitle: 'Run the first-time setup again',
+                    titleColor: titleColor,
+                    subtitleColor: subtitleColor,
+                    onTap: NavigationManager.replayWelcome,
+                  ),
+                  _cardDivider(borderColor),
                   _AboutLinkTile(
                     icon: FluentIcons.code_24_filled,
                     tint: const Color(0xFF8E8E93),

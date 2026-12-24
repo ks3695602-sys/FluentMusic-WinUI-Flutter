@@ -72,9 +72,15 @@ String topPickMonogram(String title, String artist) {
 /// host cannot be upgraded, the card falls back to a designed surface instead.
 String? topPickArtworkUrl(dynamic media, {int size = 1080}) {
   if (media is! Map) return null;
-  final raw = media['highResImage'] ?? media['image'] ?? media['lowResImage'];
-  final text = raw?.toString().trim();
-  if (text == null || text.isEmpty) return null;
+  String? text;
+  for (final key in const ['highResImage', 'image', 'lowResImage']) {
+    final value = media[key]?.toString().trim();
+    if (value != null && value.isNotEmpty) {
+      text = value;
+      break;
+    }
+  }
+  if (text == null) return null;
 
   var normalized = text;
   if (normalized.startsWith('//')) normalized = 'https:$normalized';
@@ -97,9 +103,12 @@ String? topPickArtworkUrl(dynamic media, {int size = 1080}) {
   }
 
   if (host.endsWith('ytimg.com') || host.endsWith('youtube.com')) {
-    return normalized.replaceFirst(
-      RegExp(r'/(default|mqdefault|hqdefault|sddefault)\.(jpg|jpeg|webp)$'),
-      '/maxresdefault.jpg',
+    return normalized.replaceFirstMapped(
+      RegExp(
+        r'/(default|mqdefault|hqdefault|sddefault|hq720)\.(jpg|jpeg|webp)(\?|$)',
+        caseSensitive: false,
+      ),
+      (match) => '/maxresdefault.jpg${match[3] ?? ''}',
     );
   }
 
@@ -113,11 +122,19 @@ String? topPickArtworkUrl(dynamic media, {int size = 1080}) {
 /// return more, because the design should never depend on undocumented
 /// resolution bumps.
 TopPickArtworkQuality topPickArtworkQuality(dynamic media) {
-  if (media is! Map) return TopPickArtworkQuality.low;
-  final raw = (media['highResImage'] ?? media['image'])?.toString().trim();
-  if (raw == null || raw.isEmpty) return TopPickArtworkQuality.low;
+  final resolved = topPickArtworkUrl(media);
+  if (resolved == null || resolved.isEmpty) return TopPickArtworkQuality.low;
 
-  final lower = raw.toLowerCase();
+  final uri = Uri.tryParse(resolved);
+  if (uri == null || !uri.hasScheme) return TopPickArtworkQuality.high;
+  if (uri.scheme != 'http' && uri.scheme != 'https') {
+    return TopPickArtworkQuality.high;
+  }
+
+  // Classify the resolved URL, not the raw thumbnail link: a `=w60` /
+  // `hqdefault.jpg` source that [topPickArtworkUrl] upgraded to a 1080px or
+  // maxres link carries full-size artwork on CDNs that support it.
+  final lower = resolved.toLowerCase();
   const lowMarkers = [
     '=w60-',
     '=w120-',
