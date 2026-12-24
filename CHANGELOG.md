@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.10+24 - In-app update verification build
+
+- Fresh Android build published to verify in-place updates from v1.5.9: discovery through the Releases Atom feed, in-app APK download with progress and resume, APK validation, and Android installer hand-off.
+- If you are on v1.5.9, just reopen FluentMusic or open **Settings → Updates → Check now** to receive this build.
+
 ## 1.5.9+23 - Reliable updates, instant open checks and in-app APK install
 
 ### Update checks

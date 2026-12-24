@@ -13,7 +13,7 @@
 **A fast, liquid-glass YouTube Music player — native on Windows 11 with WinUI 3, and on Android with Flutter.**
 
 [![Windows 0.5.0](https://img.shields.io/badge/Windows-0.5.0-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/tag/win-v0.5.0)
-[![Android 1.5.9](https://img.shields.io/badge/Android-1.5.9-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest)
+[![Android 1.5.10](https://img.shields.io/badge/Android-1.5.10-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![License](https://img.shields.io/github/license/ks3695602-sys/FluentMusic-WinUI-Flutter?style=for-the-badge&labelColor=0d1117&color=FA2D48)](LICENSE)
@@ -94,7 +94,7 @@
 <tr>
 <td width="34%" valign="top">
   <img src="docs/images/fluentmusic-icon.png" width="56" alt="FluentMusic for Android" />
-  <h4>FluentMusic for Android 1.5.9</h4>
+  <h4>FluentMusic for Android 1.5.10</h4>
   <p><b>Universal APK</b> — one build for ARM and ARM64 phones. No account required.</p>
   <p><a href="https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter/releases/latest/download/FluentMusic-universal-release.apk"><b>Download APK</b></a></p>
 </td>
@@ -473,8 +473,8 @@ flutter build apk --release --android-skip-build-dependency-validation
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The workflow at [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) runs analysis and tests, builds the universal APK, and publishes a GitHub Release when a `v*` tag is pushed (Windows desktop builds are released separately from the native WinUI app):
 
 ```bash
-git tag -a v1.5.9 -m "FluentMusic v1.5.9"
-git push origin v1.5.9
+git tag -a v1.5.10 -m "FluentMusic v1.5.10"
+git push origin v1.5.10
 ```
 
 A smaller ARM64-only workflow is also available from the Actions tab.
