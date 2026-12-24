@@ -138,18 +138,37 @@ artwork in dark/light.
 Acceptance: pill centered on all top-level tabs; actions still tappable; blur
 frosts status bar without muddying content.
 
-### W5 — Song loading speed (Phase 2)
+### W5 — Song loading speed (Phase 2) — DONE `2434ccc`
 Current slow chain: sequential URL cache (3 h) → `ytMusicPlaybackService`
 `tryResolveStreamUrl` → `ZenStreamResolver` (3 clients × 4 s, 8 s budget) →
 13-client ladder × 5 s with 1 MB boundary probe + PO token (8 s mint / 45 s
 init / 9 s budget, 5 min failure TTL / headless WebView) → `SourceRegistry` →
 Cobalt 15 s; preload concurrency 2.
 Targets: **warm < 1.5 s, cold < 3 s**.
-Plan: profile stage timings; parallelize resolver races with hedged timeouts;
-increase preload concurrency for next track; cache successful stream URLs
-(PO-token aware) with sane TTL; skip expensive probes when not needed; remove
-headless WebView from hot path when a cached PO token exists; add timeout
-fallbacks; measure before/after with diagnostics page/logs.
+Implementation:
+- `lib/services/streaming/hedged_race.dart`: `runHedged` starts the next
+  attempt after `hedgeDelay`, refills a freed slot immediately on `null`/error,
+  enforces `maxInFlight`, a whole-race budget, `shouldStop`, per-attempt
+  timeout and diagnostics callbacks. 14 tests.
+- `lib/services/streaming/stream_url_cache_policy.dart`:
+  `CachedStreamMetadata` (url, totalBytes, contentType, source, poTokenBound,
+  signedIn) with JSON/legacy parsing; validity from the googlevideo `expire`
+  parameter (5 min margin, 10 min for PO-token URLs, 3 h cap) instead of CDN
+  probes; opaque URLs 45 min, signed-in 1 h. 21 tests.
+- Ladder (`clients.dart`) runs rungs through `runHedged` (1.2 s hedge delay,
+  unplayable fail-fast, probe timeout 3 s, token budget 3 s); web rungs attach
+  cached tokens synchronously and start background `warmUp()` when the BotGuard
+  minter is cold instead of blocking on WebView start-up.
+- Zen fast path hedges its 3 identities (900 ms delay, 6 s budget, 4 s per
+  attempt); signed-in vs anonymous resolution hedges (400 ms, 30 s budget);
+  add-on source vs Cobalt fallback hedges (zero delay, 15 s budget).
+- URL cache stores metadata and skips the pre-play probe; invalidation clears
+  `${key}_date`; `audio_service.dart` stops rewriting a bare URL over it.
+- Preload concurrency 2→3, preload timeout 15 s, preload start delay 2 s→500 ms;
+  Cobalt timeout 15 s→8 s; diagnostics record `resolutionMs`/`sourceBuildMs` and
+  show them in the stream diagnostics page.
+- Verified: `flutter analyze` clean on touched files, 34/34 new tests pass in
+  isolated temp package; CI `51534844443` — verify.
 
 ### W6 — Real Top Picks / Moods assets (Phase 2) — DONE `43ce21a`
 Replace gradient/letter monogram placeholders in `lib/widgets/top_picks/` with
@@ -225,22 +244,22 @@ Windows backup; merge rules (union by id, local wins; settings last-write-wins
 with device timestamps); optional account remains non-blocking (guest works
 100%).
 
-### W10 — Premium calm UI pass (Phase 2) — IN PROGRESS
+### W10 — Premium calm UI pass (Phase 2) — DONE `a228948`
 - Audit surfaces, spacing, typography, color, motion; remove leftover “vibecoded”
   gradients/cyan/purple or jokey copy; keep glass only on chrome.
 - Align defaults with plan: `ShowsVideos = true`; lyrics font size 28 with clamp
   14–32.
-  - Findings so far: Flutter has `musicVideoEnabled` ValueNotifier (Hive
-    `musicVideoEnabled`, default true), but no `ShowsVideos`-equivalent
-    Home/Search/nav gate found yet — mirror Windows `UpdateVideoSidebar`
-    (hide music-video shelf when off, stop video). Lyrics: Mornye uses a fixed
-    `_mornyeLyricFontSize = 34.0` in `player_lyrics.dart`; `ThemeSettings`
-    has an unused `lyricsTextScale` factor (0.8–1.4); `LyricsSettingsPage` has
-    no text-size control. Add explicit `lyricsFontSize` setting (default 28,
-    clamp 14–32, matching Windows `Settings.LyricsFontSize`) and apply it to
-    lyric rendering.
+  - Implemented: `lib/services/lyrics/lyrics_font_size.dart` (default 28, clamp
+    14–32, `lyricsFontSizeScale`), `lyricsFontSize` notifier +
+    `setLyricsFontSize()` in `settings_manager.dart`, slider in
+    `LyricsSettingsPage`, applied to Mornye player lyric renderers;
+    `test/lyrics_font_size_test.dart`.
+  - `musicVideoEnabled` gates the Home music-video shelf/fetch and Search video
+    tab/feed and reacts live to setting changes.
 - Polish Settings bento, Home shelves, Library, Search, player menu transitions.
-- Respect reduced-motion; keep press bounce subtle for calm feel.
+- Respect reduced-motion (glass springs/stretch snap when reduce-motion is on);
+  keep press bounce subtle for calm feel; calm copy pass.
+- CI `51404909919` passed.
 
 ### W11 — Welcome / setup screen (Phase 3)
 First-run onboarding: calm welcome, optional account sign-in/skip (local-first),
@@ -265,7 +284,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 | Phase | Scope | Status |
 |---|---|---|
 | **Phase 1** | Docs/plan, W1 dynamic version + About, W2 update repo/filter/asset fixes, W3 press bounce, W4 header centering + blur balance | Done (`b5babc1`, CI passed) |
-| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | In progress — W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9` done; W10 next, then W5 |
+| **Phase 2** | W5 loading speed, W6 real Top Picks/Moods art, W7 lrc.red + provider changer, W8 icon changer, W10 calm UI polish | Done — W5 `2434ccc`, W6 `43ce21a`, W7 `becca08`, W8 `cc7b6b9`, W10 `a228948`; W5 CI `51534844443` verify |
 | **Phase 3** | W2 hard 2-min auto-update, W9 cross-device sync, W11 welcome/setup, remaining W12/W13 | Pending |
 
 ## 6. Acceptance criteria (global)
