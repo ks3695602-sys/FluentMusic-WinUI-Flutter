@@ -5,8 +5,8 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD `8c1edd0` (Phase 3: W2 + W9 + W11) on top of `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Feature branch `feat/phase1-parity` pushed at `753076e` (docs) on top of `8c1edd0`; CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed.
+- Branch: local `main`, HEAD `a3a69a3` (quickfix release) on top of `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Feature branch `feat/phase1-parity` pushed through `83b608d` (Android-only workflow; quickfix `a3a69a3` pending push/build); CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; APK run `51562981946` (from `c48ee90`) succeeded, artifact `build/apk-artifact/FluentMusic-universal-release.apk` (old build before quickfix).
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
@@ -52,9 +52,15 @@
   - **W9**: `lib/services/sync/sync_schema.dart` (snapshot v2, portable-settings allowlist `kPortableSettingKeys` excluding tokens/proxy/offline/welcome/icon state, LWW `mergePortableSettings`, Android/Windows song/play/history/playlist/preferences converters, `encodeBackupZip` matching Windows `AndroidBackup.cs` + `fluentmusic-sync.json`, `decodeBackupZip` with size caps/format/version validation + Windows/Android/legacy `koda-backup` v1 support); `SyncService` v2 snapshot with `settings` + `settingsUpdatedAt`, persisted `syncSettingsSeen`/`syncSettingsUpdatedAt` tracking, LWW apply + `reloadSettingsFromStorage()`, `.zip` export and `.zip`/`.json` import; `account_page.dart` copy/privacy note; `account_service.dart` doc; `build-apk.yml` + `build-arm64-apk.yml` forward optional `SUPABASE_URL` var / `SUPABASE_ANON_KEY` secret dart-defines (empty = local mode). `pubspec.yaml` adds `archive: ^4.7.1`; `test/sync_schema_test.dart` (11 tests).
   - **W12/W13**: README updated for welcome, sync v2 + zip backup + legacy JSON, 2-min update cadence, release Supabase vars/secrets, cross-device backup format. Pre-commit audit fixed a sync bug where `_keySettingsSeen` values were parsed as timestamps (would bump string/bool setting timestamps on every snapshot); now raw JSON values are compared. No additional confirmed screenshot/UX bugs identified this phase.
   - **Verification**: `dart format` clean; `flutter analyze` on all touched files has 0 errors/warnings (only pre-existing infos + `file_picker` `saveFile` deprecation infos); isolated temp package tests 52/52 pass (34 W5 + 3 W2 + 4 W11 + 11 W9); Phase 3 CI `51561747662` passed (Analyze ✓ Test ✓, run from `8c1edd0`).
+- [x] **Quickfix release** `a3a69a3` (2026-12-24):
+  - **Launcher icons zoomed-in**: all 18 adaptive foreground PNGs across mdpi–xxxhdpi had artwork filling 394/432px (~91%) while the Android adaptive safe zone is 66/108dp (~61%), so launchers cropped/zoomed them. Rescaled each foreground content bbox to 66dp safe-zone size (66/99/132/198/264px), centered on the transparent 108dp canvas with premultiplied-alpha LANCZOS; adaptive XMLs/background colors unchanged.
+  - **Replay welcome screen**: About → Project card adds "Replay welcome screen" tile. `NavigationManager.replayWelcome()` sets `_welcomeReplay`, pushes `/welcome` (system back returns to About); router redirect bypasses existing-user auto-redirect only while replay is active and clears it when leaving; `WelcomePage._finish()` calls `endWelcomeReplay()` before going home.
+  - **Top Picks real artwork**: `topPickArtworkUrl` now skips empty image fields and upgrades YouTube thumbnails with query strings preserved (`replaceFirstMapped`) and `hq720`; `topPickArtworkQuality` classifies the resolved/upgraded URL so `=w60`/`default.jpg` sources become high quality instead of low; `_TypographicCard` ("FOR YOU"/"BECAUSE YOU LIKE") now renders full-bleed real artwork with a dark scrim + play badge whenever a URL exists, keeping gradient/monogram only when no URL exists.
+  - `test/top_pick_artwork_test.dart` (8 tests) added. `dart analyze` on all 5 changed Dart files + test: no issues.
+  - **Verification**: CI/APK build for `a3a69a3` dispatched on `feat/phase1-parity`.
 
 ### In progress
-- None.
+- None (quickfix build running).
 
 ### Next
 - Await user approval before pushing `main` / protecting release assets; W12/W13 remaining polish only if new verified bugs appear.
@@ -76,7 +82,9 @@
 - Lyrics size: `lib/services/lyrics/lyrics_font_size.dart`, `lib/services/settings_manager.dart` (`lyricsFontSize`, `setLyricsFontSize`), `lib/screens/settings/settings_subpages.dart`
 - Streaming speed: `lib/services/streaming/hedged_race.dart`, `lib/services/streaming/stream_url_cache_policy.dart`, `lib/services/common_services.dart`, `lib/constants/clients.dart`, `lib/services/streaming/zen_stream_resolver.dart`, `lib/services/youtube/po_token_service.dart`, `lib/services/youtube/stream_diagnostics.dart`
 - Updates cadence: `lib/services/updates/update_cadence.dart`, `lib/services/updates/update_service.dart`, `lib/main.dart` (`_startAutoUpdateChecks`/`_maybeCheckForUpdates`), `lib/screens/settings/updates_page.dart`, `test/update_cadence_test.dart`
-- Welcome: `lib/services/onboarding/welcome_state.dart`, `lib/screens/welcome_page.dart`, `lib/services/router_service.dart` (`/welcome`, `_needsWelcome`), `test/welcome_state_test.dart`
+- Welcome: `lib/services/onboarding/welcome_state.dart`, `lib/screens/welcome_page.dart`, `lib/services/router_service.dart` (`/welcome`, `_needsWelcome`, `replayWelcome`/`endWelcomeReplay`), `lib/screens/about_page.dart` (Replay tile), `test/welcome_state_test.dart`
+- Top Picks art: `lib/widgets/top_picks/top_pick_artwork.dart`, `top_pick_card.dart`, `test/top_pick_artwork_test.dart`
+- App icon foregrounds: `android/app/src/main/res/mipmap-*/ic_launcher_*_foreground.png` (safe-zone scaled 66/108dp)
 - Sync v2/backup: `lib/services/sync/sync_schema.dart`, `lib/services/sync_service.dart`, `lib/screens/settings/account_page.dart`, `test/sync_schema_test.dart`; Windows reference `C:\Rough\Antigravity\FluentMusic-Windows\src\FluentMusic.Core\Library\AndroidBackup.cs`
 - Release cloud keys: `lib/services/account_service.dart` (`CloudSyncConfig`), `.github/workflows/build-apk.yml`, `.github/workflows/build-arm64-apk.yml`
 

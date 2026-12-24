@@ -4,7 +4,7 @@
 > Old root `MASTERPLAN.md` / `PROGRESS.md` are historical v1.4.0 notes — do not
 > treat them as the active plan. Resume card lives in `docs/SESSION_STATE.md`.
 >
-> Last updated: 2026-12-23
+> Last updated: 2026-12-24
 
 ## 1. Objective
 
@@ -29,10 +29,10 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `cc7b6b9` W8 home screen icon changer (on top of `b5babc1` Phase 1, `43ce21a` W6, `becca08` W7; **main not pushed**) |
+| HEAD | `a3a69a3` quickfix (icon safe zone, replay welcome, Top Picks artwork) on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; `feat/phase1-parity` pushed through `83b608d`; **main not pushed** |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
-| Feature branch | `feat/phase1-parity` pushed at `cc7b6b9`; CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
+| Feature branch | `feat/phase1-parity` pushed at `83b608d` (Android-only workflow); quickfix `a3a69a3` pushed/dispatched next. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
 | App version | `pubspec.yaml`: `1.5.7+21` |
 | Combined releases | `v1.5.7` latest stable (contains Android APK + Windows zip); `win-v0.5.0` is a Windows prerelease |
@@ -326,6 +326,13 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   body no longer publishes `FluentMusic-windows-x64.zip`. Windows desktop
   releases are produced from the native WinUI repo and must be released
   alongside the Android APK.
+- Quickfix `a3a69a3`: launcher adaptive foreground PNGs rescaled from ~91% to
+  the 66/108dp safe zone (all 18 styles × 5 densities) to stop launcher zoom;
+  About adds a "Replay welcome screen" tile with router replay override;
+  Top Picks upgrades YouTube/Google cover URLs (query-safe), classifies quality
+  after upgrade, and the "FOR YOU"/"BECAUSE YOU LIKE" typographic card now uses
+  full-bleed real song artwork with a dark scrim. `test/top_pick_artwork_test.dart`
+  added.
 
 ## 5. Phases
 
