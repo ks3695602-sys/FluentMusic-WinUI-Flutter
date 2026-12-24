@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.8+22 - Launcher icon fix, welcome replay and real Top Picks artwork
+
+### Home and artwork
+- Top Picks "For You" and "Because You Like" cards now show the real song artwork with a dark scrim instead of a gradient placeholder.
+- YouTube and Google cover thumbnails are upgraded to full-size artwork before display, including URLs with query parameters.
+
+### Icons and welcome
+- Fixed all 18 selectable launcher icons appearing zoomed or cropped: adaptive foregrounds now fit Android's 66/108dp safe zone.
+- Added **Replay welcome screen** in About so existing users can run the first-time setup again.
+
+### Also in this release
+- Calm first-run welcome/setup screen with local-first defaults and optional account sign-in.
+- Cross-device sync v2 with portable settings and Windows-compatible zip backup import/export.
+- Hard 2-minute automatic update checks while the app is open and online.
+- Faster song loading with hedged stream resolution and cached stream metadata.
+- `lrc.red` synced-lyrics provider, in-player lyrics source picker, and improved lyrics readability.
+- 18-style Android home-screen icon changer and calmer UI polish.
+
 ## 1.5.7+21 - Glass menus, permanent Home shelves and YouTube video search
 
 ### Menus

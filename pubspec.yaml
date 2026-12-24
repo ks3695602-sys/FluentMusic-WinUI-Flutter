@@ -4,7 +4,7 @@ homepage: https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter
 repository: https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter
 
 publish_to: 'none'
-version: 1.5.7+21
+version: 1.5.8+22
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
