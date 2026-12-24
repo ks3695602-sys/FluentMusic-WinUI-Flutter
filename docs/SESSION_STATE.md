@@ -5,18 +5,18 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD `0b4c9df` (quickfix follow-up + docs) on top of `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Feature branch `feat/phase1-parity` pushed through `0b4c9df` (quickfix); CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed (Analyze ✓ Test ✓ Build ✓), artifact `build/apk-artifact/FluentMusic-universal-release.apk` (58,785,793 bytes, SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
+- Branch: local `main`, HEAD = release `caf4adb` (`chore(release): FluentMusic v1.5.8`) + post-release docs commit; history on top of `0b4c9df` (quickfix follow-up + docs), `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Tag `v1.5.8` pushed at `caf4adb`; feature branch `feat/phase1-parity` pushed through the post-release docs commit; **GitHub Release `v1.5.8` published** (run `51575299916`: Analyze ✓ Test ✓ Build ✓ Release ✓), APK asset `FluentMusic-universal-release.apk` (58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`. CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed.
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
 - Local `flutter test` is blocked: native-asset hook `cnativeapi` needs MSVC (`No compiler configured on host 'windows_x64' with target 'windows_x64'`). CI on ubuntu is the full-suite gate; new test logic can be run in an isolated temp Flutter package.
 - No Android SDK on this host (`ANDROID_HOME` unset), so APK/Kotlin compilation is validated by CI / static checks only.
 - `dart analyze <files>` works (~3–4 min); `flutter analyze` without `--no-pub` can exceed 5 min locally.
-- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.7` assets) — **do not push without user confirmation**.
+- Pushing `main` triggers `build-apk.yml` release job (may overwrite existing `v1.5.8` assets) - **do not push without user confirmation**.
 - **Platform direction (user decision):** Flutter repo builds **Android APK only**; the Flutter Windows desktop build has been removed from `build-apk.yml` (2026-12-24). Windows desktop releases come from the native WinUI repo (`C:\Rough\Antigravity\FluentMusic-Windows`, read-only reference) and must be shipped alongside the Android APK. Current in-flight build run `51562981946` (from `c48ee90`) was allowed to finish only to obtain its APK artifact.
 
-## Current phase: Phase 3 complete (W2/W9/W11 + docs; CI passed; main still unpushed)
+## Current phase: v1.5.8 released (GitHub Release published; main still unpushed)
 
 ### Done
 - [x] Merged `feat/ios27-redesign` into local `main` (`220aa79`) because user's screenshots match that UI.
@@ -58,10 +58,11 @@
   - **Top Picks real artwork**: `topPickArtworkUrl` now skips empty image fields and upgrades YouTube thumbnails with query strings preserved (`replaceFirstMapped`) and `hq720`; `topPickArtworkQuality` classifies the resolved/upgraded URL so `=w60`/`default.jpg` sources become high quality instead of low; `_TypographicCard` ("FOR YOU"/"BECAUSE YOU LIKE") now renders full-bleed real artwork with a dark scrim + play badge whenever a URL exists, keeping gradient/monogram only when no URL exists.
   - `test/top_pick_artwork_test.dart` (8 tests) added. `dart analyze` on all 5 changed Dart files + test: no issues.
   - Follow-up `0b4c9df`: path-aware thumbnail markers (`/default.jpg`, `/mqdefault.jpg`, `/hqdefault.jpg`, `/sddefault.jpg`) so `maxresdefault.jpg` is not misclassified low; first CI run `51570484411` failed only that new test.
-  - **Verification**: APK run `51571392980` (from `0b4c9df`) passed Analyze/Test/Build; APK downloaded to `build/apk-artifact/FluentMusic-universal-release.apk` (58,785,793 bytes, SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
+  - **Verification**: APK run `51571392980` (from `0b4c9df`) passed Analyze/Test/Build.
+- [x] **Release v1.5.8** `caf4adb` (2026-12-24): bump `pubspec.yaml` to `1.5.8+22`, fallback constants `lib/constants/version.dart` to `1.5.8`/`22`, README badge/heading to 1.5.8, CHANGELOG `1.5.8+22` entry; annotated tag `v1.5.8` pushed (`feat/phase1-parity` + tag). Run `51575299916` passed Analyze/Test/APK/Release; GitHub Release `v1.5.8` published non-draft/non-prerelease with `FluentMusic-universal-release.apk` (58,785,541 bytes, SHA-256 `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`), downloaded to `build/apk-artifact/FluentMusic-universal-release.apk`; release notes updated via `gh release edit v1.5.8`.
 
 ### In progress
-- None (quickfix build running).
+- None (v1.5.8 published).
 
 ### Next
 - Await user approval before pushing `main` / protecting release assets; W12/W13 remaining polish only if new verified bugs appear.
@@ -91,5 +92,5 @@
 
 ## Blockers
 - None hard; local `flutter test`/APK build unavailable (CI covers both analyze and tests; Kotlin compile is not gated on this host).
-- Pushing `main` blocked by `v1.5.7` release-overwrite risk until user confirms/protects.
+- Pushing `main` blocked by `v1.5.8` release-overwrite risk until user confirms/protects.
 - Clarify/mention to user: local `main` contains a merge commit (`220aa79`) from `feat/ios27-redesign` so the app matches their screenshots; remote is untouched.

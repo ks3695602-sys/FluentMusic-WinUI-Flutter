@@ -29,13 +29,13 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `0b4c9df` quickfix (icon safe zone, replay welcome, Top Picks artwork) on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; `feat/phase1-parity` pushed through `0b4c9df`; **main not pushed** |
+| HEAD | `caf4adb` release v1.5.8 (icon safe zone, replay welcome, Top Picks artwork, version bump) + post-release docs commit, on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; tag `v1.5.8` at `caf4adb`; `feat/phase1-parity` pushed; **main not pushed** |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
-| Feature branch | `feat/phase1-parity` pushed at `0b4c9df` (quickfix); APK run `51571392980` passed. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
+| Feature branch | `feat/phase1-parity` pushed through release `caf4adb` + docs commit; release run `51575299916` passed and published `v1.5.8`. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
-| App version | `pubspec.yaml`: `1.5.7+21` |
-| Combined releases | `v1.5.7` latest stable (contains Android APK + Windows zip); `win-v0.5.0` is a Windows prerelease |
+| App version | `pubspec.yaml`: `1.5.8+22` |
+| Combined releases | `v1.5.8` latest stable (Android APK from Flutter run `51575299916`; Windows releases come from WinUI repo separately); `win-v0.5.0` is a Windows prerelease |
 
 ### CI / verification log
 
@@ -313,7 +313,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 - Gate every phase with `flutter analyze --no-fatal-infos --no-fatal-warnings`
   and `flutter test` using the local SDK.
 - Do not push `main` until release assets are protected/ready (push triggers
-  `build-apk.yml` release job and may overwrite `v1.5.7` assets).
+  `build-apk.yml` release job and may overwrite `v1.5.8` assets).
 - Keep README/docs screenshots consistent with the merged redesign.
 - Update user-facing docs for new features (About, updates cadence, lrc.red,
   icon styles, sync, welcome).
@@ -333,8 +333,9 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   after upgrade, and the "FOR YOU"/"BECAUSE YOU LIKE" typographic card now uses
   full-bleed real song artwork with a dark scrim. `test/top_pick_artwork_test.dart`
   added (8 tests; follow-up `0b4c9df` fixed path-aware thumbnail markers).
-  APK run `51571392980` passed; artifact `build/apk-artifact/FluentMusic-universal-release.apk`
-  (SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
+  APK run `51571392980` passed; release tag `v1.5.8` at `caf4adb`
+  published via run `51575299916`; release APK SHA-256
+  `0F03ECFAD9A86C0AB12AC86E6E3FC6997F0C19FFF2A3C586BD98810AD7B43E5F`.
 
 ## 5. Phases
 
@@ -366,7 +367,7 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
 ## 7. Risks / guardrails
 
 - **Release overwrite risk**: pushing `main` triggers `build-apk.yml` which may
-  update an existing release tag derived from pubspec (`1.5.7`). Confirm with user
+  update an existing release tag derived from pubspec (`1.5.8`). Confirm with user
   before pushing or bump version/protect release first.
 - **Vendored package edits**: `packages/liquid_glass_widgets` is in-repo; keep
   patches minimal and documented; never guess `Glass*` APIs without checking
