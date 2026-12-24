@@ -5,8 +5,8 @@
 
 ## Quick facts
 - Repo: `C:\Rough\Antigravity\FluentMusic-Flutter` (Flutter/Android only; Windows repo is read-only reference).
-- Branch: local `main`, HEAD `a3a69a3` (quickfix release) on top of `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
-- Feature branch `feat/phase1-parity` pushed through `83b608d` (Android-only workflow; quickfix `a3a69a3` pending push/build); CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; APK run `51562981946` (from `c48ee90`) succeeded, artifact `build/apk-artifact/FluentMusic-universal-release.apk` (old build before quickfix).
+- Branch: local `main`, HEAD `0b4c9df` (quickfix follow-up + docs) on top of `a3a69a3` (quickfix release), `83b608d` (Android-only workflow), `c48ee90`/`753076e` docs, `8c1edd0` (Phase 3: W2 + W9 + W11), `e726713` docs, `2434ccc` W5, `a228948` W10, `cc7b6b9` W8, `becca08` W7, `43ce21a` W6, `b5babc1` Phase 1; **main not pushed**.
+- Feature branch `feat/phase1-parity` pushed through `0b4c9df` (quickfix); CI workflow `Analyze (fast branch gate)` runs `flutter analyze` + full `flutter test` on ubuntu. W5 CI `51534844443` passed; Phase 3 CI `51561747662` (from `8c1edd0`) passed; quickfix APK run `51571392980` (from `0b4c9df`) passed (Analyze ✓ Test ✓ Build ✓), artifact `build/apk-artifact/FluentMusic-universal-release.apk` (58,785,793 bytes, SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
 - Remote `origin`: `FluentMusic-WinUI-Flutter`; remote `main` at `7600a3b`.
 - `MainWindow.xaml` is pre-existing untracked user file — leave untouched.
 - Local Flutter SDK: `C:\flutter\flutter\bin\flutter.bat` (3.47.9 / Dart 3.13.7; not on PATH).
@@ -57,7 +57,8 @@
   - **Replay welcome screen**: About → Project card adds "Replay welcome screen" tile. `NavigationManager.replayWelcome()` sets `_welcomeReplay`, pushes `/welcome` (system back returns to About); router redirect bypasses existing-user auto-redirect only while replay is active and clears it when leaving; `WelcomePage._finish()` calls `endWelcomeReplay()` before going home.
   - **Top Picks real artwork**: `topPickArtworkUrl` now skips empty image fields and upgrades YouTube thumbnails with query strings preserved (`replaceFirstMapped`) and `hq720`; `topPickArtworkQuality` classifies the resolved/upgraded URL so `=w60`/`default.jpg` sources become high quality instead of low; `_TypographicCard` ("FOR YOU"/"BECAUSE YOU LIKE") now renders full-bleed real artwork with a dark scrim + play badge whenever a URL exists, keeping gradient/monogram only when no URL exists.
   - `test/top_pick_artwork_test.dart` (8 tests) added. `dart analyze` on all 5 changed Dart files + test: no issues.
-  - **Verification**: CI/APK build for `a3a69a3` dispatched on `feat/phase1-parity`.
+  - Follow-up `0b4c9df`: path-aware thumbnail markers (`/default.jpg`, `/mqdefault.jpg`, `/hqdefault.jpg`, `/sddefault.jpg`) so `maxresdefault.jpg` is not misclassified low; first CI run `51570484411` failed only that new test.
+  - **Verification**: APK run `51571392980` (from `0b4c9df`) passed Analyze/Test/Build; APK downloaded to `build/apk-artifact/FluentMusic-universal-release.apk` (58,785,793 bytes, SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
 
 ### In progress
 - None (quickfix build running).

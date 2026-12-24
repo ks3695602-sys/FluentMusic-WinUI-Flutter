@@ -29,10 +29,10 @@ Scope rules:
 | Item | State |
 |---|---|
 | Working branch | `main` (local) |
-| HEAD | `a3a69a3` quickfix (icon safe zone, replay welcome, Top Picks artwork) on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; `feat/phase1-parity` pushed through `83b608d`; **main not pushed** |
+| HEAD | `0b4c9df` quickfix (icon safe zone, replay welcome, Top Picks artwork) on top of `83b608d` Android-only workflow, `8c1edd0` Phase 3; `feat/phase1-parity` pushed through `0b4c9df`; **main not pushed** |
 | Remote | `origin` = `https://github.com/ks3695602-sys/FluentMusic-WinUI-Flutter.git` |
 | Remote `main` | `7600a3b` (unmerged docs commit before this work) |
-| Feature branch | `feat/phase1-parity` pushed at `83b608d` (Android-only workflow); quickfix `a3a69a3` pushed/dispatched next. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
+| Feature branch | `feat/phase1-parity` pushed at `0b4c9df` (quickfix); APK run `51571392980` passed. CI workflow `Analyze (fast branch gate)` runs analyze + full `flutter test` on ubuntu |
 | Flutter SDK | `C:\flutter\flutter\bin\flutter.bat` (Flutter 3.47.9 / Dart 3.13.7) |
 | App version | `pubspec.yaml`: `1.5.7+21` |
 | Combined releases | `v1.5.7` latest stable (contains Android APK + Windows zip); `win-v0.5.0` is a Windows prerelease |
@@ -332,7 +332,9 @@ Track each real bug in `SESSION_STATE.md` with repro + fix commit.
   Top Picks upgrades YouTube/Google cover URLs (query-safe), classifies quality
   after upgrade, and the "FOR YOU"/"BECAUSE YOU LIKE" typographic card now uses
   full-bleed real song artwork with a dark scrim. `test/top_pick_artwork_test.dart`
-  added.
+  added (8 tests; follow-up `0b4c9df` fixed path-aware thumbnail markers).
+  APK run `51571392980` passed; artifact `build/apk-artifact/FluentMusic-universal-release.apk`
+  (SHA-256 `D27ED1B53BB037A12A81E4FB91FD382809E3B9F77C86B8AC132AC891E2474B1A`).
 
 ## 5. Phases
 
